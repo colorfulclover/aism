@@ -1,0 +1,2 @@
+{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"s5","timestamp":"2026-01-05T00:00:00.000Z","message":{"role":"user","content":"First line of the prompt\nsecond line"}}
+{"type":"ai-title","sessionId":"s5","aiTitle":"Generated Title"}

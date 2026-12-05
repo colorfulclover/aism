@@ -1,0 +1,5 @@
+{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"s1","timestamp":"2026-01-01T00:00:00.000Z","cwd":"/work/app","gitBranch":"main","isMeta":false,"isSidechain":false,"message":{"role":"user","content":"Hello fixture"}}
+{"type":"attachment","uuid":"x1","parentUuid":"u1","sessionId":"s1","timestamp":"2026-01-01T00:00:00.500Z","attachment":{"kind":"note"}}
+{"type":"assistant","uuid":"a1","parentUuid":"x1","sessionId":"s1","timestamp":"2026-01-01T00:00:01.000Z","cwd":"/work/app","gitBranch":"main","requestId":"r1","message":{"id":"m1","model":"model-x","role":"assistant","content":[{"type":"text","text":"Hi there"}]}}
+{"type":"future-type","uuid":"f1","parentUuid":"a1","extra":{"anything":[1,2,3]}}
+{"type":"ai-title","sessionId":"s1","aiTitle":"Greeting"}

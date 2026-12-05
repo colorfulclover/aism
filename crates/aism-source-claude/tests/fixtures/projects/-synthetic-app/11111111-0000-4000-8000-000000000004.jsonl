@@ -1,0 +1,4 @@
+{"type":"user","uuid":"u0","parentUuid":null,"sessionId":"s4","timestamp":"2026-01-04T00:00:00.000Z","isMeta":true,"message":{"role":"user","content":"internal meta text"}}
+{"type":"user","uuid":"u1","parentUuid":"u0","sessionId":"s4","timestamp":"2026-01-04T00:00:01.000Z","message":{"role":"user","content":"Real question"}}
+{"type":"assistant","uuid":"s1","parentUuid":"u1","sessionId":"s4","timestamp":"2026-01-04T00:00:02.000Z","isSidechain":true,"requestId":"rs","message":{"id":"ms","role":"assistant","content":[{"type":"text","text":"side chain text"}]}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s4","timestamp":"2026-01-04T00:00:03.000Z","message":{"id":"m1","model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"No request id here"}]}}

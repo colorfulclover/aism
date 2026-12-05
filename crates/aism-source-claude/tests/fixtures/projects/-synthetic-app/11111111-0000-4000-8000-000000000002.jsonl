@@ -1,0 +1,6 @@
+{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"s2","timestamp":"2026-01-02T00:00:00.000Z","cwd":"/work/app","message":{"role":"user","content":"Read a.txt"}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s2","timestamp":"2026-01-02T00:00:01.000Z","requestId":"r1","message":{"id":"m1","model":"model-x","role":"assistant","content":[{"type":"thinking","thinking":"","signature":"sig"}]}}
+{"type":"assistant","uuid":"a2","parentUuid":"a1","sessionId":"s2","timestamp":"2026-01-02T00:00:02.000Z","requestId":"r1","message":{"id":"m1","model":"model-x","role":"assistant","content":[{"type":"thinking","thinking":"plan","signature":"sig"}]}}
+{"type":"assistant","uuid":"a3","parentUuid":"a2","sessionId":"s2","timestamp":"2026-01-02T00:00:03.000Z","requestId":"r1","message":{"id":"m1","model":"model-x","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file":"a.txt"}}]}}
+{"type":"user","uuid":"u2","parentUuid":"a3","sessionId":"s2","timestamp":"2026-01-02T00:00:04.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"file text","is_error":false}]}}
+{"type":"assistant","uuid":"a4","parentUuid":"u2","sessionId":"s2","timestamp":"2026-01-02T00:00:05.000Z","requestId":"r2","message":{"id":"m2","model":"model-x","role":"assistant","content":[{"type":"text","text":"Done"}]}}

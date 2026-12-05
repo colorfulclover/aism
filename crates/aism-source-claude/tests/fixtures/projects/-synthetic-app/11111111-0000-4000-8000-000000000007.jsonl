@@ -1,0 +1,4 @@
+{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"s7","timestamp":"2026-01-07T00:00:00.000Z","message":{"role":"user","content":"Question"}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s7","timestamp":"2026-01-07T00:00:01.000Z","requestId":"r1","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Old answer"}]}}
+{"type":"user","uuid":"u2","parentUuid":"u1","sessionId":"s7","timestamp":"2026-01-07T00:00:02.000Z","message":{"role":"user","content":"Question again"}}
+{"type":"assistant","uuid":"a2","parentUuid":"u2","sessionId":"s7","timestamp":"2026-01-07T00:00:03.000Z","requestId":"r2","message":{"id":"m2","role":"assistant","content":[{"type":"text","text":"New answer"}]}}

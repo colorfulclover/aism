@@ -2,6 +2,7 @@ use std::fmt;
 
 /// Errors produced by aism core and its adapters.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
     /// An I/O failure while reading or writing.
     Io(std::io::Error),

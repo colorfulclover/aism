@@ -1,4 +1,4 @@
-use crate::{Result, Session, SessionId, SessionSummary};
+use crate::{Collected, Result, Session, SessionId, SessionSummary};
 
 /// Read-only access to the sessions of one AI tool.
 ///
@@ -8,8 +8,12 @@ pub trait SessionSource {
     fn name(&self) -> &str;
 
     /// Lists the sessions that can be found.
-    fn list(&self) -> Result<Vec<SessionSummary>>;
+    ///
+    /// Problems that do not stop the listing are returned as warnings.
+    fn list(&self) -> Result<Collected<Vec<SessionSummary>>>;
 
     /// Loads one session in full.
-    fn load(&self, id: &SessionId) -> Result<Session>;
+    ///
+    /// Returns [`crate::Error::NotFound`] when the session does not exist.
+    fn load(&self, id: &SessionId) -> Result<Collected<Session>>;
 }

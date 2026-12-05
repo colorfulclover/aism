@@ -3,15 +3,19 @@
 //! This crate knows nothing about concrete tools (Claude, Cursor, ...).
 //! Tool adapters implement [`SessionSource`]; output formats implement [`Exporter`].
 
+mod collected;
 mod error;
 mod export;
 mod model;
 mod source;
+mod time;
 
+pub use collected::{Collected, Warning};
 pub use error::{Error, Result};
 pub use export::Exporter;
-pub use model::{Message, Role, Session, SessionId, SessionSummary};
+pub use model::{Block, Message, Role, Session, SessionId, SessionSummary};
 pub use source::SessionSource;
+pub use time::Timestamp;
 
 #[cfg(test)]
 mod tests {
@@ -25,19 +29,25 @@ mod tests {
             "fake"
         }
 
-        fn list(&self) -> Result<Vec<SessionSummary>> {
-            Ok(vec![summary("1")])
+        fn list(&self) -> Result<Collected<Vec<SessionSummary>>> {
+            Ok(Collected::new(vec![summary("1")])
+                .with_warnings(vec![Warning::new("skipped a file")]))
         }
 
-        fn load(&self, id: &SessionId) -> Result<Session> {
+        fn load(&self, id: &SessionId) -> Result<Collected<Session>> {
             if id.0 == "1" {
-                Ok(Session {
-                    summary: summary("1"),
-                    messages: vec![Message {
-                        role: Role::User,
-                        content: "hi".into(),
-                    }],
-                })
+                let blocks = vec![
+                    Block::Text("hi".into()),
+                    Block::ToolUse {
+                        id: "t1".into(),
+                        name: "ls".into(),
+                        input: "{}".into(),
+                    },
+                ];
+                Ok(Collected::new(Session::new(
+                    summary("1"),
+                    vec![Message::new(Role::User, blocks)],
+                )))
             } else {
                 Err(Error::NotFound(id.0.clone()))
             }
@@ -52,30 +62,28 @@ mod tests {
         }
 
         fn export(&self, session: &Session, out: &mut dyn Write) -> Result<()> {
-            for m in &session.messages {
-                writeln!(out, "{}", m.content)?;
+            for block in session.messages.iter().flat_map(|m| &m.blocks) {
+                if let Block::Text(t) = block {
+                    writeln!(out, "{t}")?;
+                }
             }
             Ok(())
         }
     }
 
     fn summary(id: &str) -> SessionSummary {
-        SessionSummary {
-            id: SessionId(id.into()),
-            title: None,
-            updated_at: None,
-        }
+        SessionSummary::new(SessionId(id.into()))
     }
 
     #[test]
     fn source_and_exporter_compose_through_traits() {
         let source: &dyn SessionSource = &FakeSource;
         let exporter: &dyn Exporter = &PlainExporter;
-        let id = &source.list().unwrap()[0].id;
+        let listing = source.list().unwrap();
+        assert_eq!(listing.warnings.len(), 1);
+        let session = source.load(&listing.value[0].id).unwrap();
         let mut buf = Vec::new();
-        exporter
-            .export(&source.load(id).unwrap(), &mut buf)
-            .unwrap();
+        exporter.export(&session.value, &mut buf).unwrap();
         assert_eq!(String::from_utf8(buf).unwrap(), "hi\n");
     }
 

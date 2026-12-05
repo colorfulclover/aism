@@ -1,0 +1,6 @@
+[package]
+name = "aism-core"
+description = "Core domain model and traits for aism (AI Session Manager)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

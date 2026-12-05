@@ -370,3 +370,35 @@ fn snapshot(root: &std::path::Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> 
     }
     out
 }
+
+#[test]
+fn sub_agent_files_do_not_appear_as_sessions() {
+    // Layout confirmed on Claude Code 2.1.318: <session>/subagents/agent-<id>.jsonl
+    let dir = TempDir::new();
+    dir.session("p", "main", USER_ROW.as_bytes());
+    let sub = dir.path().join("p/main/subagents");
+    fs::create_dir_all(&sub).unwrap();
+    fs::write(
+        sub.join("agent-abc.jsonl"),
+        br#"{"type":"user","uuid":"s1","isSidechain":true,"agentId":"abc","message":{"role":"user","content":"sub task"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        sub.join("agent-abc.meta.json"),
+        br#"{"agentType":"Explore","toolUseId":"t1"}"#,
+    )
+    .unwrap();
+    let src = ClaudeCodeSource::new(dir.path());
+    let ids: Vec<_> = src
+        .list()
+        .unwrap()
+        .value
+        .into_iter()
+        .map(|s| s.id.0)
+        .collect();
+    assert_eq!(ids, ["main"]);
+    assert!(matches!(
+        src.load(&SessionId("agent-abc".into())).unwrap_err(),
+        Error::NotFound(_)
+    ));
+}

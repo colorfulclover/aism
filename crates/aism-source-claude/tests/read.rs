@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use aism_core::{Block, Error, Role, SessionId, SessionSource, Timestamp};
+use aism_core::{Block, Branch, Error, Role, SessionId, SessionSource, Timestamp};
 use aism_source_claude::ClaudeCodeSource;
 use common::{TempDir, USER_ROW, fixtures, set_mtime};
 
@@ -148,11 +148,47 @@ fn title_priority_is_custom_then_ai_then_first_prompt() {
 }
 
 #[test]
-fn other_branch_is_reported_but_not_removed() {
+fn abandoned_branch_is_marked_not_removed() {
     let c = load(ID7);
-    assert_eq!(c.value.messages.len(), 4);
-    assert_eq!(c.warnings.len(), 1, "{:?}", c.warnings);
-    assert!(c.warnings[0].message.contains("different branch"));
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let s = c.value;
+    let branches: Vec<_> = s.messages.iter().map(|m| m.branch).collect();
+    assert_eq!(
+        branches,
+        [
+            Branch::Active,
+            Branch::Abandoned,
+            Branch::Active,
+            Branch::Active
+        ]
+    );
+    assert_eq!(s.messages[1].blocks, [Block::Text("Old answer".into())]);
+    let active: Vec<_> = s.active_messages().map(|m| m.blocks.clone()).collect();
+    assert_eq!(
+        active,
+        [
+            vec![Block::Text("Question".into())],
+            vec![Block::Text("Question again".into())],
+            vec![Block::Text("New answer".into())],
+        ]
+    );
+    assert_eq!(
+        s.summary.message_count,
+        Some(3),
+        "abandoned messages are not counted"
+    );
+}
+
+#[test]
+fn sessions_without_branches_are_all_active() {
+    for id in [ID1, ID2, ID3, ID4] {
+        let s = load(id).value;
+        assert!(
+            s.messages.iter().all(|m| m.branch == Branch::Active),
+            "{id}"
+        );
+        assert_eq!(s.summary.message_count, Some(s.messages.len()), "{id}");
+    }
 }
 
 #[test]

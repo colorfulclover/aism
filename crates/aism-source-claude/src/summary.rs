@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aism_core::{Block, Message, Role, SessionId, SessionSummary, Timestamp};
+use aism_core::{Block, Branch, Message, Role, SessionId, SessionSummary, Timestamp};
 
 use crate::assemble::Assembled;
 
@@ -14,17 +14,19 @@ pub(crate) fn summarize(
     title: Option<String>,
     mtime: Option<SystemTime>,
 ) -> SessionSummary {
-    let mut s = SessionSummary::new(id).with_message_count(asm.messages.len());
+    let active = || asm.messages.iter().filter(|m| m.branch == Branch::Active);
+    let mut s = SessionSummary::new(id).with_message_count(active().count());
     if let Some(t) = title {
         s = s.with_title(t);
     }
-    if let Some(t) = asm.messages.iter().find_map(|m| m.timestamp) {
+    if let Some(t) = active().find_map(|m| m.timestamp) {
         s = s.with_started_at(t);
     }
     let updated = asm
         .messages
         .iter()
         .rev()
+        .filter(|m| m.branch == Branch::Active)
         .find_map(|m| m.timestamp)
         .or_else(|| mtime.and_then(to_timestamp));
     if let Some(t) = updated {
@@ -48,7 +50,7 @@ fn to_timestamp(t: SystemTime) -> Option<Timestamp> {
 pub(crate) fn first_prompt_title(messages: &[Message]) -> Option<String> {
     messages
         .iter()
-        .filter(|m| m.role == Role::User)
+        .filter(|m| m.role == Role::User && m.branch == Branch::Active)
         .flat_map(|m| m.blocks.iter())
         .find_map(|b| match b {
             Block::Text(t) => t.lines().map(str::trim).find(|l| !l.is_empty()),

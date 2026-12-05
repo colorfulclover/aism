@@ -13,7 +13,7 @@ mod time;
 pub use collected::{Collected, Warning};
 pub use error::{Error, Result};
 pub use export::Exporter;
-pub use model::{Block, Message, Role, Session, SessionId, SessionSummary};
+pub use model::{Block, Branch, Message, Role, Session, SessionId, SessionSummary};
 pub use source::SessionSource;
 pub use time::Timestamp;
 

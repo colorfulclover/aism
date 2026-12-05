@@ -1,8 +1,8 @@
 //! Turns conversation rows into `aism-core` messages.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
-use aism_core::{Block, Message, Role, Timestamp, Warning};
+use aism_core::{Block, Branch, Message, Role, Timestamp, Warning};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -21,9 +21,16 @@ struct Pending {
     blocks: Vec<Block>,
     timestamp: Option<Timestamp>,
     model: Option<String>,
+    branch: Branch,
 }
 
-pub(crate) fn assemble(rows: &[Row], label: &str, warnings: &mut Vec<Warning>) -> Assembled {
+/// `off_branch` holds the lines of rows left behind by a rewind. They are kept and marked.
+pub(crate) fn assemble(
+    rows: &[Row],
+    off_branch: &HashSet<usize>,
+    label: &str,
+    warnings: &mut Vec<Warning>,
+) -> Assembled {
     let mut pending: Vec<Pending> = Vec::new();
     let mut ai_title = None;
     let (mut cwd, mut git_branch) = (None, None);
@@ -33,6 +40,11 @@ pub(crate) fn assemble(rows: &[Row], label: &str, warnings: &mut Vec<Warning>) -
     for row in rows {
         let r = &row.raw;
         let at = format!("{label}:{}", row.line);
+        let branch = if off_branch.contains(&row.line) {
+            Branch::Abandoned
+        } else {
+            Branch::Active
+        };
         if r.kind.as_deref() == Some("ai-title") {
             if let Some(t) = r.ai_title.as_ref().filter(|t| !t.trim().is_empty()) {
                 ai_title = Some(t.clone());
@@ -88,7 +100,12 @@ pub(crate) fn assemble(rows: &[Row], label: &str, warnings: &mut Vec<Warning>) -
             None
         };
         match pending.last_mut() {
-            Some(prev) if key.is_some() && key == last_key && prev.role == Role::Assistant => {
+            Some(prev)
+                if key.is_some()
+                    && key == last_key
+                    && prev.role == Role::Assistant
+                    && prev.branch == branch =>
+            {
                 prev.blocks.extend(blocks);
                 prev.timestamp = prev.timestamp.or(timestamp);
                 prev.model = prev.model.take().or(msg.model);
@@ -98,6 +115,7 @@ pub(crate) fn assemble(rows: &[Row], label: &str, warnings: &mut Vec<Warning>) -
                 blocks,
                 timestamp,
                 model: msg.model,
+                branch,
             }),
         }
         last_key = key;
@@ -107,7 +125,7 @@ pub(crate) fn assemble(rows: &[Row], label: &str, warnings: &mut Vec<Warning>) -
         .into_iter()
         .filter(|p| !p.blocks.is_empty())
         .map(|p| {
-            let mut m = Message::new(p.role, p.blocks);
+            let mut m = Message::new(p.role, p.blocks).with_branch(p.branch);
             if let Some(t) = p.timestamp {
                 m = m.with_timestamp(t);
             }

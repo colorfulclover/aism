@@ -146,16 +146,8 @@ fn file_label(path: &Path) -> String {
 fn read_session(path: &Path, id: &str) -> Result<Collected<Session>> {
     let label = file_label(path);
     let mut parsed = reader::read_rows(path, &label)?;
-    let asm = assemble::assemble(&parsed.rows, &label, &mut parsed.warnings);
-    let off_branch = branch::count_off_branch(&parsed.rows);
-    if off_branch > 0 {
-        parsed.warnings.push(
-            Warning::new(format!(
-                "{off_branch} row(s) are on a different branch; kept in file order, not removed"
-            ))
-            .at(&label),
-        );
-    }
+    let off_branch = branch::off_branch_rows(&parsed.rows);
+    let asm = assemble::assemble(&parsed.rows, &off_branch, &label, &mut parsed.warnings);
     let title = discovery::read_custom_title(path)
         .or_else(|| asm.ai_title.clone())
         .or_else(|| summary::first_prompt_title(&asm.messages));

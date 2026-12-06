@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "session": {
+    "id": "s1",
+    "title": "Demo",
+    "cwd": "/work/app",
+    "git_branch": "main",
+    "started_at": "2026-01-01T00:00:00.000Z",
+    "updated_at": "2026-01-01T00:00:01.000Z",
+    "message_count": 2
+  },
+  "messages": [
+    {
+      "index": 0,
+      "role": "user",
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "model": null,
+      "branch": "active",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Hello"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "role": "assistant",
+      "timestamp": "2026-01-01T00:00:01.000Z",
+      "model": "model-x",
+      "branch": "active",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Hi there"
+        }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,15 @@ name = "aism-core"
 version = "0.1.0"
 
 [[package]]
+name = "aism-export"
+version = "0.1.0"
+dependencies = [
+ "aism-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aism-source-claude"
 version = "0.1.0"
 dependencies = [

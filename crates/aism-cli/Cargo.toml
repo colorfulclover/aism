@@ -5,9 +5,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "aism_cli"
+path = "src/lib.rs"
+
 [[bin]]
 name = "aism"
 path = "src/main.rs"
 
 [dependencies]
 aism-core = { path = "../aism-core" }
+aism-export = { path = "../aism-export" }
+aism-source-claude = { path = "../aism-source-claude" }
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "error-context"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

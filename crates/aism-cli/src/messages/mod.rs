@@ -1,0 +1,163 @@
+//! Every user-facing string, as a [`Msg`] rendered per language.
+//!
+//! Adding a variant to [`Msg`] breaks the build until every language file
+//! handles it, so no language can fall behind.
+
+mod en;
+mod ja;
+
+use aism_core::WarningCode;
+use aism_export::Language;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Msg {
+    // labels
+    LabelError,
+    LabelWarning,
+    // usage errors
+    UsageUnknownArg(String),
+    UsageInvalidValue {
+        arg: String,
+        value: String,
+    },
+    UsageMissingArg(String),
+    UsageUnknownCommand(String),
+    UsageMissingCommand,
+    UsageInvalidLang(String),
+    UsageGeneric(String),
+    UsageHint,
+    // warnings
+    Warning {
+        code: WarningCode,
+        args: Vec<String>,
+        fallback: String,
+    },
+    MoreWarnings(usize),
+    ConfigBroken {
+        path: String,
+        detail: String,
+    },
+    // runtime errors
+    ErrNotFound(String),
+    ErrIo(String),
+    ErrParse(String),
+    // list
+    ColId,
+    ColUpdated,
+    ColMessages,
+    ColTitle,
+    NoSessions,
+    // help
+    Help,
+}
+
+impl Msg {
+    pub fn render(&self, lang: Language) -> String {
+        match lang {
+            Language::Ja => ja::render(self),
+            _ => en::render(self),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn samples() -> Vec<Msg> {
+        let s = |x: &str| x.to_string();
+        vec![
+            Msg::LabelError,
+            Msg::LabelWarning,
+            Msg::UsageUnknownArg(s("--x")),
+            Msg::UsageInvalidValue {
+                arg: s("--format"),
+                value: s("zzz"),
+            },
+            Msg::UsageMissingArg(s("<ID>")),
+            Msg::UsageUnknownCommand(s("foo")),
+            Msg::UsageMissingCommand,
+            Msg::UsageInvalidLang(s("xx")),
+            Msg::UsageGeneric(s("detail")),
+            Msg::UsageHint,
+            Msg::Warning {
+                code: WarningCode::Other,
+                args: vec![],
+                fallback: s("fallback text"),
+            },
+            Msg::MoreWarnings(3),
+            Msg::ConfigBroken {
+                path: s("/p"),
+                detail: s("d"),
+            },
+            Msg::ErrNotFound(s("abc")),
+            Msg::ErrIo(s("io")),
+            Msg::ErrParse(s("pe")),
+            Msg::ColId,
+            Msg::ColUpdated,
+            Msg::ColMessages,
+            Msg::ColTitle,
+            Msg::NoSessions,
+            Msg::Help,
+        ]
+    }
+
+    #[test]
+    fn every_message_renders_in_every_language() {
+        for m in samples() {
+            for lang in [Language::En, Language::Ja] {
+                assert!(!m.render(lang).trim().is_empty(), "{m:?} / {lang:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn embedded_values_appear_in_both_languages() {
+        for lang in [Language::En, Language::Ja] {
+            assert!(
+                Msg::ErrNotFound("abc123".into())
+                    .render(lang)
+                    .contains("abc123")
+            );
+            assert!(
+                Msg::UsageUnknownArg("--zzz".into())
+                    .render(lang)
+                    .contains("--zzz")
+            );
+            assert!(Msg::MoreWarnings(42).render(lang).contains("42"));
+        }
+    }
+
+    #[test]
+    fn languages_differ() {
+        assert_ne!(
+            Msg::NoSessions.render(Language::En),
+            Msg::NoSessions.render(Language::Ja)
+        );
+    }
+
+    #[test]
+    fn warnings_localize_known_codes_and_fall_back_for_other() {
+        let known = Msg::Warning {
+            code: WarningCode::NulLines,
+            args: vec!["7".into()],
+            fallback: "ENGLISH FALLBACK".into(),
+        };
+        let ja = known.render(Language::Ja);
+        assert!(ja.contains('7') && !ja.contains("ENGLISH FALLBACK"), "{ja}");
+        let other = Msg::Warning {
+            code: WarningCode::Other,
+            args: vec![],
+            fallback: "ENGLISH FALLBACK".into(),
+        };
+        assert_eq!(other.render(Language::Ja), "ENGLISH FALLBACK");
+        assert_eq!(other.render(Language::En), "ENGLISH FALLBACK");
+        // A known code with missing args must not panic.
+        let short = Msg::Warning {
+            code: WarningCode::DuplicateSessionId,
+            args: vec![],
+            fallback: "fb".into(),
+        };
+        assert!(!short.render(Language::Ja).is_empty());
+    }
+}

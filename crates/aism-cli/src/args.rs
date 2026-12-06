@@ -1,0 +1,102 @@
+//! Argument parsing with clap. Help and version flags are handled by `run`
+//! so that all text can be localized.
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand, ValueEnum};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "aism",
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    disable_version_flag = true
+)]
+pub struct Cli {
+    /// Language of this run (`ja` or `en`).
+    #[arg(long, global = true, value_name = "LANG")]
+    pub lang: Option<String>,
+    /// The Claude Code `projects` directory.
+    #[arg(long = "claude-dir", global = true, value_name = "PATH")]
+    pub claude_dir: Option<PathBuf>,
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+    #[arg(short, long, global = true)]
+    pub verbose: bool,
+    #[arg(short = 'h', long, global = true)]
+    pub help: bool,
+    #[arg(short = 'V', long, global = true)]
+    pub version: bool,
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// List sessions.
+    List {
+        #[arg(long, value_enum, default_value_t = ListFormat::Table)]
+        format: ListFormat,
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ListFormat {
+    Table,
+    Json,
+}
+
+/// Turns a clap error into a localizable message.
+pub fn usage_message(err: &clap::Error) -> crate::messages::Msg {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+
+    use crate::messages::Msg;
+
+    let ctx = |kind| match err.get(kind) {
+        Some(ContextValue::String(s)) => Some(s.clone()),
+        Some(ContextValue::Strings(v)) => Some(v.join(", ")),
+        _ => None,
+    };
+    match err.kind() {
+        ErrorKind::UnknownArgument => ctx(ContextKind::InvalidArg).map(Msg::UsageUnknownArg),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation => ctx(ContextKind::InvalidArg)
+            .zip(ctx(ContextKind::InvalidValue))
+            .map(|(arg, value)| Msg::UsageInvalidValue { arg, value }),
+        ErrorKind::MissingRequiredArgument => {
+            ctx(ContextKind::InvalidArg).map(Msg::UsageMissingArg)
+        }
+        ErrorKind::InvalidSubcommand => {
+            ctx(ContextKind::InvalidSubcommand).map(Msg::UsageUnknownCommand)
+        }
+        ErrorKind::MissingSubcommand => Some(Msg::UsageMissingCommand),
+        _ => None,
+    }
+    .unwrap_or_else(|| {
+        let first = err.to_string();
+        let first = first
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim_start_matches("error: ");
+        Msg::UsageGeneric(first.to_string())
+    })
+}
+
+/// The value of `--lang` found by scanning, for localizing parse errors.
+pub fn scan_lang(args: &[String]) -> Option<&str> {
+    let mut it = args.iter().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--" {
+            return None;
+        }
+        if a == "--lang" {
+            return it.next().map(String::as_str);
+        }
+        if let Some(v) = a.strip_prefix("--lang=") {
+            return Some(v);
+        }
+    }
+    None
+}

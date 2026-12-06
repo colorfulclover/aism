@@ -10,7 +10,7 @@ mod model;
 mod source;
 mod time;
 
-pub use collected::{Collected, Warning};
+pub use collected::{Collected, Warning, WarningCode};
 pub use error::{Error, Result};
 pub use export::Exporter;
 pub use model::{Block, Branch, Message, Role, Session, SessionId, SessionSummary};

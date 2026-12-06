@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use aism_core::{Block, Branch, Error, Role, SessionId, SessionSource, Timestamp};
+use aism_core::{Block, Branch, Error, Role, SessionId, SessionSource, Timestamp, WarningCode};
 use aism_source_claude::ClaudeCodeSource;
 use common::{TempDir, USER_ROW, fixtures, set_mtime};
 
@@ -120,6 +120,8 @@ fn parallel_tool_calls_keep_order_and_flatten_results() {
     let warnings: Vec<_> = c.warnings.iter().map(|w| w.message.as_str()).collect();
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(warnings[0].contains("mystery_block"));
+    assert_eq!(c.warnings[0].code, WarningCode::UnknownBlockType);
+    assert_eq!(c.warnings[0].args, ["mystery_block"]);
 }
 
 #[test]
@@ -236,6 +238,25 @@ fn broken_lines_are_skipped_with_warnings() {
         1,
         "{msgs:?}"
     );
+    let by_code = |code| {
+        c.warnings
+            .iter()
+            .filter(|w| w.code == code)
+            .collect::<Vec<_>>()
+    };
+    let nul = by_code(WarningCode::NulLines);
+    assert_eq!((nul.len(), nul[0].args.clone()), (1, vec!["2".to_string()]));
+    let lossy = by_code(WarningCode::LossyUtf8);
+    assert_eq!(
+        (lossy.len(), lossy[0].args.clone()),
+        (1, vec!["1".to_string()])
+    );
+    let json = by_code(WarningCode::InvalidJsonLine);
+    assert_eq!(json.len(), 2, "non-JSON line and partial last line");
+    assert!(
+        json.iter()
+            .all(|w| w.args.len() == 1 && !w.args[0].is_empty())
+    );
     let located: Vec<_> = c
         .warnings
         .iter()
@@ -260,7 +281,10 @@ fn warnings_per_file_are_capped() {
         .load(&SessionId("many".into()))
         .unwrap();
     assert_eq!(c.warnings.len(), 21, "20 individual + 1 summary");
-    assert!(c.warnings.last().unwrap().message.contains("5 more"));
+    let last = c.warnings.last().unwrap();
+    assert!(last.message.contains("5 more"));
+    assert_eq!(last.code, WarningCode::MoreBrokenLines);
+    assert_eq!(last.args, ["5"]);
 }
 
 #[test]
@@ -287,6 +311,8 @@ fn missing_root_gives_empty_list_with_warning() {
     let listed = src.list().unwrap();
     assert!(listed.value.is_empty());
     assert_eq!(listed.warnings.len(), 1);
+    assert_eq!(listed.warnings[0].code, WarningCode::DirectoryNotFound);
+    assert_eq!(listed.warnings[0].args, ["/definitely/not/here"]);
     assert!(matches!(
         src.load(&SessionId("x".into())).unwrap_err(),
         Error::NotFound(_)
@@ -312,11 +338,14 @@ fn duplicate_ids_use_the_newest_file_and_warn() {
         .load(&SessionId("dup".into()))
         .unwrap();
     assert_eq!(c.value.messages[0].blocks, [Block::Text("new".into())]);
-    assert!(
-        c.warnings
-            .iter()
-            .any(|w| w.message.contains("more than one"))
-    );
+    let dup: Vec<_> = c
+        .warnings
+        .iter()
+        .filter(|w| w.code == WarningCode::DuplicateSessionId)
+        .collect();
+    assert_eq!(dup.len(), 1);
+    assert_eq!(dup[0].args[0], "dup");
+    assert!(dup[0].args[1].contains("p2"), "{:?}", dup[0].args);
 }
 
 #[test]
@@ -366,6 +395,8 @@ fn from_dirs_prefers_config_dir_and_falls_back_with_warning() {
     let missing = dir.path().join("missing");
     let fb = ClaudeCodeSource::from_dirs(Some(missing), Some(home.clone())).unwrap();
     assert_eq!(fb.warnings.len(), 1);
+    assert_eq!(fb.warnings[0].code, WarningCode::ConfigDirFallback);
+    assert_eq!(fb.warnings[0].args.len(), 1);
     assert_eq!(fb.value.root(), home.join(".claude/projects"));
 
     let plain = ClaudeCodeSource::from_dirs(None, Some(home.clone())).unwrap();
@@ -437,4 +468,32 @@ fn sub_agent_files_do_not_appear_as_sessions() {
         src.load(&SessionId("agent-abc".into())).unwrap_err(),
         Error::NotFound(_)
     ));
+}
+
+#[test]
+fn unreadable_messages_and_bad_timestamps_have_codes() {
+    let dir = TempDir::new();
+    let data = concat!(
+        r#"{"type":"user","uuid":"u1","timestamp":"yesterday","message":{"content":"hi"}}"#,
+        "\n",
+        r#"{"type":"user","uuid":"u2","parentUuid":"u1","message":5}"#,
+    );
+    dir.session("p", "codes", data.as_bytes());
+    let c = ClaudeCodeSource::new(dir.path())
+        .load(&SessionId("codes".into()))
+        .unwrap();
+    let ts: Vec<_> = c
+        .warnings
+        .iter()
+        .filter(|w| w.code == WarningCode::InvalidTimestamp)
+        .collect();
+    assert_eq!(ts.len(), 1, "{:?}", c.warnings);
+    assert_eq!(ts[0].args, ["yesterday"]);
+    let unreadable: Vec<_> = c
+        .warnings
+        .iter()
+        .filter(|w| w.code == WarningCode::UnreadableMessage)
+        .collect();
+    assert_eq!(unreadable.len(), 1, "{:?}", c.warnings);
+    assert_eq!(unreadable[0].args.len(), 1);
 }

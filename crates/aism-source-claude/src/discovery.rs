@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use aism_core::Warning;
+use aism_core::{Warning, WarningCode};
 use serde::Deserialize;
 
 pub(crate) struct Found {
@@ -27,10 +27,11 @@ pub(crate) fn session_files(root: &Path) -> io::Result<Found> {
     let projects = match fs::read_dir(root) {
         Ok(p) => p,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            found.warnings.push(Warning::new(format!(
-                "directory not found: {}",
-                root.display()
-            )));
+            found.warnings.push(Warning::coded(
+                WarningCode::DirectoryNotFound,
+                vec![root.display().to_string()],
+                format!("directory not found: {}", root.display()),
+            ));
             return Ok(found);
         }
         Err(e) => return Err(e),
@@ -47,10 +48,11 @@ pub(crate) fn session_files(root: &Path) -> io::Result<Found> {
                     .map(|e| e.path())
                     .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "jsonl")),
             ),
-            Err(e) => found.warnings.push(Warning::new(format!(
-                "could not read {}: {e}",
-                dir.display()
-            ))),
+            Err(e) => found.warnings.push(Warning::coded(
+                WarningCode::DirectoryUnreadable,
+                vec![dir.display().to_string(), e.to_string()],
+                format!("could not read {}: {e}", dir.display()),
+            )),
         }
     }
     found.files.sort();

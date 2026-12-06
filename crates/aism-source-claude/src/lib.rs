@@ -19,6 +19,7 @@ use std::time::SystemTime;
 
 use aism_core::{
     Collected, Error, Result, Session, SessionId, SessionSource, SessionSummary, Warning,
+    WarningCode,
 };
 
 /// Reads Claude Code sessions from a `projects` directory.
@@ -62,10 +63,14 @@ impl ClaudeCodeSource {
             if projects.is_dir() {
                 return Ok(Collected::new(Self::new(projects)));
             }
-            warnings.push(Warning::new(format!(
-                "CLAUDE_CONFIG_DIR is set but {} does not exist; using the default location",
-                projects.display()
-            )));
+            warnings.push(Warning::coded(
+                WarningCode::ConfigDirFallback,
+                vec![projects.display().to_string()],
+                format!(
+                    "CLAUDE_CONFIG_DIR is set but {} does not exist; using the default location",
+                    projects.display()
+                ),
+            ));
         }
         let home = home.ok_or_else(|| {
             Error::Io(io::Error::new(
@@ -99,7 +104,12 @@ impl SessionSource for ClaudeCodeSource {
                     }
                 }
                 Err(e) => warnings.push(
-                    Warning::new(format!("could not read the session: {e}")).at(file_label(&path)),
+                    Warning::coded(
+                        WarningCode::SessionUnreadable,
+                        vec![e.to_string()],
+                        format!("could not read the session: {e}"),
+                    )
+                    .at(file_label(&path)),
                 ),
             }
         }
@@ -120,11 +130,15 @@ impl SessionSource for ClaudeCodeSource {
         let mut warnings = Vec::new();
         if files.len() > 1 {
             files.sort_by_key(|p| Reverse(modified(p)));
-            warnings.push(Warning::new(format!(
-                "session {} exists in more than one place; using the most recently modified: {}",
-                id.0,
-                files[0].display()
-            )));
+            warnings.push(Warning::coded(
+                WarningCode::DuplicateSessionId,
+                vec![id.0.clone(), files[0].display().to_string()],
+                format!(
+                    "session {} exists in more than one place; using the most recently modified: {}",
+                    id.0,
+                    files[0].display()
+                ),
+            ));
         }
         let mut loaded = read_session(&files[0], &id.0)?;
         warnings.append(&mut loaded.warnings);

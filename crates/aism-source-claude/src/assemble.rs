@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use aism_core::{Block, Branch, Message, Role, Timestamp, Warning};
+use aism_core::{Block, Branch, Message, Role, Timestamp, Warning, WarningCode};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -60,7 +60,14 @@ pub(crate) fn assemble(
         let msg = match RawMessage::deserialize(raw_message) {
             Ok(m) => m,
             Err(e) => {
-                warnings.push(Warning::new(format!("skipped an unreadable message: {e}")).at(at));
+                warnings.push(
+                    Warning::coded(
+                        WarningCode::UnreadableMessage,
+                        vec![e.to_string()],
+                        format!("skipped an unreadable message: {e}"),
+                    )
+                    .at(at),
+                );
                 continue;
             }
         };
@@ -81,8 +88,14 @@ pub(crate) fn assemble(
             .and_then(|s| match Timestamp::parse(s) {
                 Ok(t) => Some(t),
                 Err(_) => {
-                    warnings
-                        .push(Warning::new(format!("ignored an invalid timestamp {s:?}")).at(&at));
+                    warnings.push(
+                        Warning::coded(
+                            WarningCode::InvalidTimestamp,
+                            vec![s.to_string()],
+                            format!("ignored an invalid timestamp {s:?}"),
+                        )
+                        .at(&at),
+                    );
                     None
                 }
             });
@@ -188,7 +201,12 @@ fn convert_block(
             let name = other.unwrap_or("(no type)");
             if unknown_seen.insert(name.to_string()) {
                 warnings.push(
-                    Warning::new(format!("skipped an unknown content block type {name:?}")).at(at),
+                    Warning::coded(
+                        WarningCode::UnknownBlockType,
+                        vec![name.to_string()],
+                        format!("skipped an unknown content block type {name:?}"),
+                    )
+                    .at(at),
                 );
             }
             None

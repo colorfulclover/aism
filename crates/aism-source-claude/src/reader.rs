@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::path::Path;
 
-use aism_core::Warning;
+use aism_core::{Warning, WarningCode};
 
 use crate::raw::RawLine;
 
@@ -57,8 +57,12 @@ pub(crate) fn read_rows(path: &Path, label: &str) -> io::Result<Parsed> {
         match serde_json::from_str::<RawLine>(&text) {
             Ok(raw) => rows.push(Row { line: line_no, raw }),
             Err(e) if warnings.len() < MAX_LINE_WARNINGS => warnings.push(
-                Warning::new(format!("skipped a line that is not valid JSON: {e}"))
-                    .at(format!("{label}:{line_no}")),
+                Warning::coded(
+                    WarningCode::InvalidJsonLine,
+                    vec![e.to_string()],
+                    format!("skipped a line that is not valid JSON: {e}"),
+                )
+                .at(format!("{label}:{line_no}")),
             ),
             Err(_) => suppressed += 1,
         }
@@ -66,23 +70,33 @@ pub(crate) fn read_rows(path: &Path, label: &str) -> io::Result<Parsed> {
 
     if nul_lines > 0 {
         warnings.push(
-            Warning::new(format!(
-                "skipped {nul_lines} NUL-only lines (likely left by an interrupted write)"
-            ))
+            Warning::coded(
+                WarningCode::NulLines,
+                vec![nul_lines.to_string()],
+                format!("skipped {nul_lines} NUL-only lines (likely left by an interrupted write)"),
+            )
             .at(label),
         );
     }
     if lossy_lines > 0 {
         warnings.push(
-            Warning::new(format!(
-                "{lossy_lines} lines contained invalid UTF-8 and were decoded lossily"
-            ))
+            Warning::coded(
+                WarningCode::LossyUtf8,
+                vec![lossy_lines.to_string()],
+                format!("{lossy_lines} lines contained invalid UTF-8 and were decoded lossily"),
+            )
             .at(label),
         );
     }
     if suppressed > 0 {
-        warnings
-            .push(Warning::new(format!("{suppressed} more broken lines were skipped")).at(label));
+        warnings.push(
+            Warning::coded(
+                WarningCode::MoreBrokenLines,
+                vec![suppressed.to_string()],
+                format!("{suppressed} more broken lines were skipped"),
+            )
+            .at(label),
+        );
     }
     Ok(Parsed { rows, warnings })
 }

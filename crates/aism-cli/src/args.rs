@@ -47,6 +47,11 @@ pub enum Command {
         #[command(flatten)]
         content: ContentArgs,
     },
+    /// Show or change the saved settings.
+    Config {
+        #[command(subcommand)]
+        action: ConfigAction,
+    },
     /// Export a session.
     Export {
         /// Session id or a unique prefix of it.
@@ -60,6 +65,23 @@ pub enum Command {
         #[command(flatten)]
         content: ContentArgs,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConfigAction {
+    /// Show the effective language and where it comes from.
+    Show,
+    /// Print a saved value (nothing if unset).
+    Get { key: ConfigKey },
+    /// Save a value.
+    Set { key: ConfigKey, value: String },
+    /// Remove a saved value.
+    Unset { key: ConfigKey },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ConfigKey {
+    Language,
 }
 
 /// Which parts of the conversation to write.

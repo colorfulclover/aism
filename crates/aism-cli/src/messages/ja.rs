@@ -1,6 +1,7 @@
 use aism_core::WarningCode;
 
 use super::Msg;
+use crate::config::LangSource;
 
 pub fn render(msg: &Msg) -> String {
     match msg {
@@ -41,6 +42,28 @@ pub fn render(msg: &Msg) -> String {
             }
             s
         }
+        Msg::ErrConfigBroken { path, detail } => {
+            format!("設定ファイル {path} が正しくないため、変更しませんでした: {detail}")
+        }
+        Msg::ErrNoConfigDir => {
+            "設定ファイルの場所を決められません (AISM_CONFIG_DIR か HOME を設定してください)".into()
+        }
+        Msg::ConfigLanguage { code, source } => {
+            let from = match source {
+                LangSource::Flag => "--lang",
+                LangSource::EnvVar => "AISM_LANG",
+                LangSource::ConfigFile => "設定ファイル",
+                LangSource::Locale => "OS のロケール",
+                LangSource::Default => "既定値",
+            };
+            format!("言語: {code} ({from})")
+        }
+        Msg::ConfigFile(Some(p)) => format!("設定ファイル: {p}"),
+        Msg::ConfigFile(None) => "設定ファイル: (場所を決められません)".into(),
+        Msg::ConfigSaved { key, value, path } => {
+            format!("{key} = {value} を {path} に保存しました")
+        }
+        Msg::ConfigRemoved { key } => format!("設定から {key} を削除しました"),
         Msg::ErrExists(p) => format!("{p} は既に存在します (上書きするには --force を指定)"),
         Msg::ErrInsideSource(p) => {
             format!("読み取り元のディレクトリの中には書き込めません: {p}")
@@ -108,6 +131,10 @@ aism - AI Session Manager
   list         セッションを新しい順に一覧表示する
   show <ID>    セッションを Markdown で表示する
   export <ID>  セッションをファイルまたは標準出力へ書き出す
+  config show                  有効な言語と、その決まり方を表示する
+  config get language          保存した言語を表示する (未設定なら何も出さない)
+  config set language <ja|en>  既定の言語を保存する
+  config unset language        保存した言語を消す
 
 <ID> はセッション ID か、1 件に決まる先頭の部分です。
 
@@ -133,6 +160,9 @@ export のオプション:
   --format <markdown|json>  出力形式 (既定: markdown)
   -o, --output <FILE>       標準出力ではなく FILE に書く
   --force                   既存の FILE を上書きする
+
+言語の決まり方: --lang、AISM_LANG、設定ファイル、OS のロケール (LC_ALL、LC_MESSAGES、LANG)、英語の順。
+設定ファイル: $AISM_CONFIG_DIR/config.json、無ければ $XDG_CONFIG_HOME/aism/、~/.config/aism/。
 
 JSON にはツールの入力と結果が全文で入ります。秘密情報が含まれる場合があります。
 Claude Code のディレクトリの中への書き込みは、常に拒否します。

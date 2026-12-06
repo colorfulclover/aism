@@ -51,7 +51,7 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
         },
         None => None,
     };
-    let (lang, _) = config::resolve_language(flag, env, &config);
+    let (lang, lang_source) = config::resolve_language(flag, env, &config);
     let mut rep = Reporter::new(lang, cli.quiet, cli.verbose, err);
 
     if cli.help {
@@ -69,24 +69,24 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
         return EXIT_USAGE;
     };
 
-    let source = match open_source(cli.claude_dir, env, &mut rep) {
-        Ok(s) => s,
-        Err(code) => return code,
-    };
+    let dir = cli.claude_dir;
     match command {
-        Command::List { format, limit } => {
-            commands::list::run(&source, format, limit, out, &mut rep)
+        Command::Config { action } => {
+            commands::config::run(&action, env, &config, (lang, lang_source), out, &mut rep)
         }
-        Command::Show { id, content } => {
-            commands::show::run(&source, source.root(), &id, &content, lang, out, &mut rep)
-        }
+        Command::List { format, limit } => with_source(dir, env, &mut rep, |source, rep| {
+            commands::list::run(source, format, limit, out, rep)
+        }),
+        Command::Show { id, content } => with_source(dir, env, &mut rep, |source, rep| {
+            commands::show::run(source, source.root(), &id, &content, lang, out, rep)
+        }),
         Command::Export {
             id,
             format,
             output,
             force,
             content,
-        } => {
+        } => with_source(dir, env, &mut rep, |source, rep| {
             let req = commands::export::Request {
                 id: &id,
                 format,
@@ -96,8 +96,22 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
                 root: source.root(),
                 lang,
             };
-            commands::export::run(&source, &req, out, &mut rep)
-        }
+            commands::export::run(source, &req, out, rep)
+        }),
+    }
+}
+
+/// Opens the Claude Code source and runs `f` with it. Commands that do not
+/// read sessions (such as `config`) never come here.
+fn with_source(
+    claude_dir: Option<PathBuf>,
+    env: &Env,
+    rep: &mut Reporter<'_>,
+    f: impl FnOnce(&ClaudeCodeSource, &mut Reporter<'_>) -> u8,
+) -> u8 {
+    match open_source(claude_dir, env, rep) {
+        Ok(source) => f(&source, rep),
+        Err(code) => code,
     }
 }
 

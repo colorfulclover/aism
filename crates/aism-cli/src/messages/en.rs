@@ -1,4 +1,5 @@
 use super::Msg;
+use crate::config::LangSource;
 
 pub fn render(msg: &Msg) -> String {
     match msg {
@@ -33,6 +34,26 @@ pub fn render(msg: &Msg) -> String {
             }
             s
         }
+        Msg::ErrConfigBroken { path, detail } => {
+            format!("the config file {path} is not valid and was left unchanged: {detail}")
+        }
+        Msg::ErrNoConfigDir => {
+            "cannot decide where the config file goes (set AISM_CONFIG_DIR or HOME)".into()
+        }
+        Msg::ConfigLanguage { code, source } => {
+            let from = match source {
+                LangSource::Flag => "--lang",
+                LangSource::EnvVar => "AISM_LANG",
+                LangSource::ConfigFile => "config file",
+                LangSource::Locale => "OS locale",
+                LangSource::Default => "default",
+            };
+            format!("language: {code} ({from})")
+        }
+        Msg::ConfigFile(Some(p)) => format!("config file: {p}"),
+        Msg::ConfigFile(None) => "config file: (location unknown)".into(),
+        Msg::ConfigSaved { key, value, path } => format!("saved {key} = {value} in {path}"),
+        Msg::ConfigRemoved { key } => format!("removed {key} from the config"),
         Msg::ErrExists(p) => format!("{p} already exists (use --force to overwrite)"),
         Msg::ErrInsideSource(p) => {
             format!("refusing to write inside the source directory: {p}")
@@ -58,6 +79,10 @@ Commands:
   list         List sessions, newest first
   show <ID>    Print a session as Markdown
   export <ID>  Export a session to a file or standard output
+  config show                  Show the effective language and where it comes from
+  config get language          Print the saved language (nothing if unset)
+  config set language <ja|en>  Save the default language
+  config unset language        Remove the saved language
 
 <ID> is a session id or any unique prefix of it.
 
@@ -84,6 +109,9 @@ Options for export:
   --format <markdown|json>  Output format (default: markdown)
   -o, --output <FILE>       Write to FILE instead of standard output
   --force                   Overwrite an existing FILE
+
+Language order: --lang, AISM_LANG, config file, OS locale (LC_ALL, LC_MESSAGES, LANG), English.
+Config file: $AISM_CONFIG_DIR/config.json, else $XDG_CONFIG_HOME/aism/, else ~/.config/aism/.
 
 JSON contains tool inputs and results in full; they may include secrets.
 Writing inside the Claude Code directory is always refused.

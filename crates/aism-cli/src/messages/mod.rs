@@ -7,6 +7,8 @@ mod en;
 mod ja;
 
 use aism_core::WarningCode;
+
+use crate::config::LangSource;
 use aism_export::Language;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +47,11 @@ pub enum Msg {
         candidates: Vec<String>,
         more: usize,
     },
+    ErrConfigBroken {
+        path: String,
+        detail: String,
+    },
+    ErrNoConfigDir,
     ErrExists(String),
     ErrInsideSource(String),
     ErrIo(String),
@@ -55,6 +62,20 @@ pub enum Msg {
     ColMessages,
     ColTitle,
     NoSessions,
+    // config
+    ConfigLanguage {
+        code: String,
+        source: LangSource,
+    },
+    ConfigFile(Option<String>),
+    ConfigSaved {
+        key: String,
+        value: String,
+        path: String,
+    },
+    ConfigRemoved {
+        key: String,
+    },
     // export
     Exported(String),
     // help
@@ -107,6 +128,39 @@ mod tests {
                 candidates: vec![s("abc"), s("abd")],
                 more: 2,
             },
+            Msg::ErrConfigBroken {
+                path: s("/c"),
+                detail: s("d"),
+            },
+            Msg::ErrNoConfigDir,
+            Msg::ConfigLanguage {
+                code: s("ja"),
+                source: LangSource::Flag,
+            },
+            Msg::ConfigLanguage {
+                code: s("ja"),
+                source: LangSource::EnvVar,
+            },
+            Msg::ConfigLanguage {
+                code: s("ja"),
+                source: LangSource::ConfigFile,
+            },
+            Msg::ConfigLanguage {
+                code: s("ja"),
+                source: LangSource::Locale,
+            },
+            Msg::ConfigLanguage {
+                code: s("ja"),
+                source: LangSource::Default,
+            },
+            Msg::ConfigFile(Some(s("/c.json"))),
+            Msg::ConfigFile(None),
+            Msg::ConfigSaved {
+                key: s("language"),
+                value: s("ja"),
+                path: s("/c.json"),
+            },
+            Msg::ConfigRemoved { key: s("language") },
             Msg::ErrExists(s("/o.md")),
             Msg::ErrInsideSource(s("/o.md")),
             Msg::Exported(s("/o.md")),

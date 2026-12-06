@@ -341,7 +341,17 @@ fn help_mentions_every_option_in_every_language() {
         "--format",
         "--limit",
     ];
-    let commands = ["list"];
+    let commands = [
+        "list",
+        "show",
+        "export",
+        "--output",
+        "--force",
+        "--branches",
+        "--thinking",
+        "--no-thinking",
+        "--tool-detail",
+    ];
     for lang in ["en", "ja"] {
         let help = aism(&["--help", "--lang", lang], &[]).stdout;
         for token in options.iter().chain(commands.iter()) {
@@ -383,4 +393,376 @@ fn a_closed_pipe_is_a_quiet_success_but_other_write_errors_fail() {
     let (code, err) = run_with_stdout(std::io::ErrorKind::PermissionDenied);
     assert_eq!(code, 1);
     assert!(err.starts_with("error: "), "{err}");
+}
+
+const ID1: &str = "11111111-0000-4000-8000-000000000001";
+const ID2: &str = "11111111-0000-4000-8000-000000000002";
+const ID7: &str = "11111111-0000-4000-8000-000000000007";
+
+fn show(args: &[&str]) -> common::Out {
+    let fx = fx();
+    let mut a = vec!["--claude-dir", fx.as_str(), "-q"];
+    a.extend_from_slice(args);
+    aism(&a, &[])
+}
+
+#[test]
+fn show_prints_markdown_for_a_full_id_and_for_a_unique_prefix() {
+    let full = show(&["show", ID1]);
+    assert_eq!(full.code, 0, "{}", full.stderr);
+    assert!(full.stdout.starts_with("# Greeting\n"), "{}", full.stdout);
+    assert!(full.stdout.contains("## User") && full.stdout.contains("## Assistant"));
+    let same_head = show(&["show", &ID1[..ID1.len() - 1]]);
+    assert_eq!(
+        same_head.code, 1,
+        "the fixtures share a long head, so this prefix is ambiguous"
+    );
+
+    let dir = TempDir::new();
+    let row = b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n";
+    dir.write("p/aaa111.jsonl", row);
+    dir.write("p/bbb222.jsonl", row);
+    let d = dir.path().to_str().unwrap();
+    let unique = aism(&["--claude-dir", d, "-q", "show", "aaa"], &[]);
+    let exact = aism(&["--claude-dir", d, "-q", "show", "aaa111"], &[]);
+    assert_eq!(unique.code, 0);
+    assert!(!unique.stdout.is_empty());
+    assert_eq!(
+        unique.stdout, exact.stdout,
+        "a unique prefix selects the same session"
+    );
+    assert!(unique.stdout.contains("aaa111") && !unique.stdout.contains("bbb222"));
+}
+
+#[test]
+fn ambiguous_unknown_and_empty_ids_are_errors_listing_candidates() {
+    let o = show(&["show", "11111111"]);
+    assert_eq!(o.code, 1);
+    assert_eq!(o.stdout, "");
+    assert!(o.stderr.starts_with("error: "), "{}", o.stderr);
+    assert_eq!(
+        o.stderr
+            .matches("11111111-0000-4000-8000-00000000000")
+            .count(),
+        5,
+        "{}",
+        o.stderr
+    );
+    assert!(o.stderr.contains("(and 2 more)"), "{}", o.stderr);
+
+    let o = show(&["show", "zzz"]);
+    assert_eq!(o.code, 1);
+    assert!(o.stderr.contains("session not found: zzz"), "{}", o.stderr);
+
+    let o = show(&["show", ""]);
+    assert_eq!(o.code, 1);
+
+    let o = show(&["--lang", "ja", "show", "11111111"]);
+    assert!(
+        o.stderr.contains("複数あります") && o.stderr.contains("ほか 2 件"),
+        "{}",
+        o.stderr
+    );
+
+    let o = show(&["show"]);
+    assert_eq!(o.code, 2, "the id is required");
+}
+
+#[test]
+fn id_with_path_separators_is_not_found() {
+    let o = show(&["show", "../etc/passwd"]);
+    assert_eq!(o.code, 1);
+    assert_eq!(o.stdout, "");
+}
+
+#[test]
+fn content_options_reach_the_exporter() {
+    let plain = show(&["show", ID2]);
+    assert!(
+        !plain.stdout.contains("Thinking"),
+        "thinking is left out by default"
+    );
+    let with = show(&["show", ID2, "--thinking"]);
+    assert!(with.stdout.contains("Thinking"), "{}", with.stdout);
+    let without_json = show(&["export", ID2, "--format", "json", "--no-thinking"]);
+    assert!(!without_json.stdout.contains("\"type\": \"thinking\""));
+    let json = show(&["export", ID2, "--format", "json"]);
+    assert!(
+        json.stdout.contains("\"type\": \"thinking\""),
+        "JSON includes thinking by default"
+    );
+
+    let omit = show(&["show", ID2, "--tool-detail", "omit"]);
+    let full = show(&["show", ID2, "--tool-detail", "full"]);
+    assert!(omit.stdout.len() < full.stdout.len());
+
+    let active = show(&["show", ID7]);
+    let all = show(&["show", ID7, "--branches", "all"]);
+    assert!(!active.stdout.contains("abandoned branch"));
+    assert!(all.stdout.contains("abandoned branch"), "{}", all.stdout);
+    let json_active = show(&["export", ID7, "--format", "json", "--branches", "active"]);
+    assert!(!json_active.stdout.contains("\"abandoned\""));
+    let json_default = show(&["export", ID7, "--format", "json"]);
+    assert!(
+        json_default.stdout.contains("\"abandoned\""),
+        "JSON keeps abandoned branches by default"
+    );
+}
+
+#[test]
+fn conflicting_and_invalid_content_options_are_usage_errors() {
+    let o = show(&["show", ID1, "--thinking", "--no-thinking"]);
+    assert_eq!(o.code, 2);
+    assert!(o.stderr.contains("cannot be used together"), "{}", o.stderr);
+    let o = show(&["show", ID1, "--tool-detail", "lots"]);
+    assert_eq!(o.code, 2);
+    let o = show(&["--lang", "ja", "show", ID1, "--branches", "some"]);
+    assert_eq!(o.code, 2);
+    assert!(o.stderr.contains("エラー: "), "{}", o.stderr);
+}
+
+#[test]
+fn markdown_follows_the_chosen_language_and_json_does_not() {
+    let ja = show(&["--lang", "ja", "show", ID1]);
+    assert!(ja.stdout.contains("## ユーザー"), "{}", ja.stdout);
+    let en = show(&["--lang", "en", "show", ID1]);
+    assert!(en.stdout.contains("## User"));
+    let jj = show(&["--lang", "ja", "export", ID1, "--format", "json"]);
+    let je = show(&["--lang", "en", "export", ID1, "--format", "json"]);
+    assert_eq!(jj.stdout, je.stdout);
+}
+
+#[test]
+fn export_to_stdout_matches_show() {
+    let a = show(&["show", ID2]);
+    let b = show(&["export", ID2]);
+    assert_eq!(a.stdout, b.stdout);
+}
+
+#[test]
+fn export_writes_a_file_and_refuses_to_overwrite_without_force() {
+    let dir = TempDir::new();
+    let out = dir.path().join("out.md");
+    let o = out.to_str().unwrap();
+    let first = aism(&["--claude-dir", &fx(), "export", ID1, "-o", o], &[]);
+    assert_eq!(first.code, 0, "{}", first.stderr);
+    assert_eq!(first.stdout, "", "nothing on stdout when writing a file");
+    assert!(first.stderr.contains("wrote "), "{}", first.stderr);
+    let content = fs::read_to_string(&out).unwrap();
+    assert!(content.starts_with("# Greeting"));
+
+    fs::write(&out, "precious").unwrap();
+    let again = aism(&["--claude-dir", &fx(), "-q", "export", ID1, "-o", o], &[]);
+    assert_eq!(again.code, 1);
+    assert!(again.stderr.contains("already exists"), "{}", again.stderr);
+    assert_eq!(
+        fs::read_to_string(&out).unwrap(),
+        "precious",
+        "the file is untouched"
+    );
+
+    let forced = aism(
+        &[
+            "--claude-dir",
+            &fx(),
+            "-q",
+            "export",
+            ID1,
+            "-o",
+            o,
+            "--force",
+        ],
+        &[],
+    );
+    assert_eq!(forced.code, 0);
+    assert!(fs::read_to_string(&out).unwrap().starts_with("# Greeting"));
+}
+
+#[test]
+fn a_failed_export_does_not_create_the_file() {
+    let dir = TempDir::new();
+    let out = dir.path().join("never.md");
+    let o = aism(
+        &[
+            "--claude-dir",
+            &fx(),
+            "-q",
+            "export",
+            "zzz",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert_eq!(o.code, 1);
+    assert!(!out.exists());
+}
+
+#[test]
+fn writing_inside_the_source_directory_is_always_refused() {
+    let src = TempDir::new();
+    src.write(
+        "p/abc.jsonl",
+        b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n",
+    );
+    let s = src.path().to_str().unwrap();
+    let inside = src.path().join("p").join("out.md");
+    let new_subdir = src.path().join("new").join("deep.md");
+    for path in [&inside, &new_subdir] {
+        for force in [false, true] {
+            let mut args = vec![
+                "--claude-dir",
+                s,
+                "-q",
+                "export",
+                "abc",
+                "-o",
+                path.to_str().unwrap(),
+            ];
+            if force {
+                args.push("--force");
+            }
+            let o = aism(&args, &[]);
+            assert_eq!(o.code, 1, "{path:?} force={force}");
+            assert!(o.stderr.contains("source directory"), "{}", o.stderr);
+            assert!(!path.exists());
+        }
+    }
+    // Overwriting the session file itself must not be possible.
+    let session = src.path().join("p").join("abc.jsonl");
+    let before = fs::read(&session).unwrap();
+    let o = aism(
+        &[
+            "--claude-dir",
+            s,
+            "-q",
+            "export",
+            "abc",
+            "-o",
+            session.to_str().unwrap(),
+            "--force",
+        ],
+        &[],
+    );
+    assert_eq!(o.code, 1);
+    assert_eq!(fs::read(&session).unwrap(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_into_the_source_directory_is_refused_too() {
+    let src = TempDir::new();
+    src.write(
+        "p/abc.jsonl",
+        b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n",
+    );
+    let elsewhere = TempDir::new();
+    let link = elsewhere.path().join("link");
+    std::os::unix::fs::symlink(src.path(), &link).unwrap();
+    let target = link.join("p").join("out.md");
+    let o = aism(
+        &[
+            "--claude-dir",
+            src.path().to_str().unwrap(),
+            "-q",
+            "export",
+            "abc",
+            "-o",
+            target.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert_eq!(o.code, 1);
+    assert!(!src.path().join("p").join("out.md").exists());
+}
+
+#[test]
+fn a_sibling_directory_with_the_same_prefix_is_allowed() {
+    let base = TempDir::new();
+    base.write(
+        "projects/p/abc.jsonl",
+        b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n",
+    );
+    std::fs::create_dir_all(base.path().join("projects-out")).unwrap();
+    let out = base.path().join("projects-out").join("a.md");
+    let o = aism(
+        &[
+            "--claude-dir",
+            base.path().join("projects").to_str().unwrap(),
+            "-q",
+            "export",
+            "abc",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    assert!(out.exists());
+}
+
+#[test]
+fn export_does_not_change_the_source() {
+    let src = TempDir::new();
+    let p = src.write(
+        "p/abc.jsonl",
+        b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n",
+    );
+    let before = (
+        fs::read(&p).unwrap(),
+        fs::metadata(&p).unwrap().modified().unwrap(),
+    );
+    let out = TempDir::new();
+    aism(
+        &[
+            "--claude-dir",
+            src.path().to_str().unwrap(),
+            "-q",
+            "export",
+            "abc",
+            "-o",
+            out.path().join("o.json").to_str().unwrap(),
+            "--format",
+            "json",
+        ],
+        &[],
+    );
+    let after = (
+        fs::read(&p).unwrap(),
+        fs::metadata(&p).unwrap().modified().unwrap(),
+    );
+    assert_eq!(before, after);
+}
+
+#[test]
+fn export_json_is_valid_and_warnings_stay_off_stdout() {
+    let o = aism(
+        &[
+            "--claude-dir",
+            &fx(),
+            "export",
+            "11111111-0000-4000-8000-000000000003",
+            "--format",
+            "json",
+        ],
+        &[],
+    );
+    assert_eq!(o.code, 0);
+    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    assert_eq!(v["schema_version"], 1);
+    assert!(o.stderr.contains("mystery_block"), "{}", o.stderr);
+}
+
+#[test]
+fn an_exact_id_wins_over_longer_ids_that_share_its_prefix() {
+    let dir = TempDir::new();
+    let row = b"{\"type\":\"user\",\"uuid\":\"u\",\"message\":{\"content\":\"hi\"}}\n";
+    dir.write("p/ab.jsonl", row);
+    dir.write("p/abc.jsonl", row);
+    let d = dir.path().to_str().unwrap();
+    let exact = aism(&["--claude-dir", d, "-q", "show", "ab"], &[]);
+    assert_eq!(exact.code, 0, "{}", exact.stderr);
+    assert!(exact.stdout.contains("Session: ab\n"), "{}", exact.stdout);
+    let other = aism(&["--claude-dir", d, "-q", "show", "abc"], &[]);
+    assert!(other.stdout.contains("Session: abc\n"));
 }

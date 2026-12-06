@@ -77,6 +77,27 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
         Command::List { format, limit } => {
             commands::list::run(&source, format, limit, out, &mut rep)
         }
+        Command::Show { id, content } => {
+            commands::show::run(&source, source.root(), &id, &content, lang, out, &mut rep)
+        }
+        Command::Export {
+            id,
+            format,
+            output,
+            force,
+            content,
+        } => {
+            let req = commands::export::Request {
+                id: &id,
+                format,
+                content: &content,
+                output: output.as_deref(),
+                force,
+                root: source.root(),
+                lang,
+            };
+            commands::export::run(&source, &req, out, &mut rep)
+        }
     }
 }
 

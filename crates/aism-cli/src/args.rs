@@ -40,6 +40,58 @@ pub enum Command {
         #[arg(long, value_name = "N")]
         limit: Option<usize>,
     },
+    /// Print a session as Markdown.
+    Show {
+        /// Session id or a unique prefix of it.
+        id: String,
+        #[command(flatten)]
+        content: ContentArgs,
+    },
+    /// Export a session.
+    Export {
+        /// Session id or a unique prefix of it.
+        id: String,
+        #[arg(long, value_enum, default_value_t = ExportFormat::Markdown)]
+        format: ExportFormat,
+        #[arg(short, long, value_name = "FILE")]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        force: bool,
+        #[command(flatten)]
+        content: ContentArgs,
+    },
+}
+
+/// Which parts of the conversation to write.
+#[derive(Debug, clap::Args)]
+pub struct ContentArgs {
+    #[arg(long, value_enum)]
+    pub branches: Option<BranchesArg>,
+    #[arg(long, conflicts_with = "no_thinking")]
+    pub thinking: bool,
+    #[arg(long = "no-thinking")]
+    pub no_thinking: bool,
+    #[arg(long = "tool-detail", value_enum)]
+    pub tool_detail: Option<ToolDetailArg>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ExportFormat {
+    Markdown,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BranchesArg {
+    Active,
+    All,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ToolDetailArg {
+    Omit,
+    Summary,
+    Full,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -70,6 +122,9 @@ pub fn usage_message(err: &clap::Error) -> crate::messages::Msg {
         ErrorKind::InvalidSubcommand => {
             ctx(ContextKind::InvalidSubcommand).map(Msg::UsageUnknownCommand)
         }
+        ErrorKind::ArgumentConflict => ctx(ContextKind::InvalidArg)
+            .zip(ctx(ContextKind::PriorArg))
+            .map(|(a, b)| Msg::UsageConflict(format!("{a} / {b}"))),
         ErrorKind::MissingSubcommand => Some(Msg::UsageMissingCommand),
         _ => None,
     }

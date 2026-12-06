@@ -23,6 +23,7 @@ pub enum Msg {
     UsageMissingArg(String),
     UsageUnknownCommand(String),
     UsageMissingCommand,
+    UsageConflict(String),
     UsageInvalidLang(String),
     UsageGeneric(String),
     UsageHint,
@@ -39,6 +40,13 @@ pub enum Msg {
     },
     // runtime errors
     ErrNotFound(String),
+    ErrAmbiguous {
+        prefix: String,
+        candidates: Vec<String>,
+        more: usize,
+    },
+    ErrExists(String),
+    ErrInsideSource(String),
     ErrIo(String),
     ErrParse(String),
     // list
@@ -47,6 +55,8 @@ pub enum Msg {
     ColMessages,
     ColTitle,
     NoSessions,
+    // export
+    Exported(String),
     // help
     Help,
 }
@@ -77,6 +87,7 @@ mod tests {
             Msg::UsageMissingArg(s("<ID>")),
             Msg::UsageUnknownCommand(s("foo")),
             Msg::UsageMissingCommand,
+            Msg::UsageConflict(s("--a / --b")),
             Msg::UsageInvalidLang(s("xx")),
             Msg::UsageGeneric(s("detail")),
             Msg::UsageHint,
@@ -91,6 +102,14 @@ mod tests {
                 detail: s("d"),
             },
             Msg::ErrNotFound(s("abc")),
+            Msg::ErrAmbiguous {
+                prefix: s("ab"),
+                candidates: vec![s("abc"), s("abd")],
+                more: 2,
+            },
+            Msg::ErrExists(s("/o.md")),
+            Msg::ErrInsideSource(s("/o.md")),
+            Msg::Exported(s("/o.md")),
             Msg::ErrIo(s("io")),
             Msg::ErrParse(s("pe")),
             Msg::ColId,

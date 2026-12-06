@@ -11,6 +11,7 @@ pub fn render(msg: &Msg) -> String {
         Msg::UsageMissingArg(a) => format!("必要な引数がありません: {a}"),
         Msg::UsageUnknownCommand(c) => format!("不明なコマンドです: {c}"),
         Msg::UsageMissingCommand => "コマンドを指定してください".into(),
+        Msg::UsageConflict(a) => format!("同時に使えないオプションです: {a}"),
         Msg::UsageInvalidLang(v) => {
             format!("未対応の言語です: {v:?} (ja か en を指定してください)")
         }
@@ -26,6 +27,25 @@ pub fn render(msg: &Msg) -> String {
             format!("設定ファイル {path} を無視しました: {detail}")
         }
         Msg::ErrNotFound(id) => format!("セッションが見つかりません: {id}"),
+        Msg::ErrAmbiguous {
+            prefix,
+            candidates,
+            more,
+        } => {
+            let mut s = format!(
+                "{prefix:?} に当てはまるセッションが複数あります: {}",
+                candidates.join(", ")
+            );
+            if *more > 0 {
+                s.push_str(&format!(" (ほか {more} 件)"));
+            }
+            s
+        }
+        Msg::ErrExists(p) => format!("{p} は既に存在します (上書きするには --force を指定)"),
+        Msg::ErrInsideSource(p) => {
+            format!("読み取り元のディレクトリの中には書き込めません: {p}")
+        }
+        Msg::Exported(p) => format!("{p} に書き出しました"),
         Msg::ErrIo(d) => format!("入出力エラー: {d}"),
         Msg::ErrParse(d) => format!("データを読めませんでした: {d}"),
         Msg::ColId => "ID".into(),
@@ -85,7 +105,11 @@ aism - AI Session Manager
 使い方: aism [オプション] <コマンド>
 
 コマンド:
-  list    セッションを新しい順に一覧表示する
+  list         セッションを新しい順に一覧表示する
+  show <ID>    セッションを Markdown で表示する
+  export <ID>  セッションをファイルまたは標準出力へ書き出す
+
+<ID> はセッション ID か、1 件に決まる先頭の部分です。
 
 すべてのコマンドで使うオプション:
   --lang <ja|en>      この実行で使う言語
@@ -98,4 +122,18 @@ aism - AI Session Manager
 list のオプション:
   --format <table|json>  出力形式 (既定: table)
   --limit <N>            最大 N 件まで表示する
+
+show と export のオプション:
+  --branches <active|all>               捨てた枝の扱い (既定: Markdown は active、JSON は all)
+  --thinking / --no-thinking            thinking を含める / 含めない
+                                        (既定: Markdown は含めない、JSON は含める)
+  --tool-detail <omit|summary|full>     Markdown のツールの出力 (既定: summary)
+
+export のオプション:
+  --format <markdown|json>  出力形式 (既定: markdown)
+  -o, --output <FILE>       標準出力ではなく FILE に書く
+  --force                   既存の FILE を上書きする
+
+JSON にはツールの入力と結果が全文で入ります。秘密情報が含まれる場合があります。
+Claude Code のディレクトリの中への書き込みは、常に拒否します。
 ";

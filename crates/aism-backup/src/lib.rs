@@ -18,4 +18,5 @@ pub use manifest::{ImportEntry, ImportedFile, Manifest, ManifestFile, Reason};
 pub use paths::data_dir;
 pub use restore::{RestoreOptions, RestoreReport};
 pub use root::Root;
+pub use util::sha256_hex;
 pub use writer::{WriteReport, replace, write_new};

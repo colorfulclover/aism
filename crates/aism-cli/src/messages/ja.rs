@@ -72,6 +72,101 @@ pub fn render(msg: &Msg) -> String {
             format!("読み取り元のディレクトリの中には書き込めません: {p}")
         }
         Msg::Exported(p) => format!("{p} に書き出しました"),
+        Msg::ErrNeedCwd => {
+            "セッションに作業ディレクトリがありません (--cwd で指定してください)".into()
+        }
+        Msg::ErrNoClaudeDir(p) => {
+            format!("Claude Code のディレクトリがありません: {p} (--claude-dir で指定してください)")
+        }
+        Msg::ErrAlreadyImported(p) => format!(
+            "取り込み済みです: {p} (--force でバックアップしてから置き換え、--new-id で別のセッションとして取り込み直せます)"
+        ),
+        Msg::ErrConfirmNeeded => {
+            "確認が必要なため、何も書き込みませんでした (--yes を付けて実行し直してください)".into()
+        }
+        Msg::ErrNoBackupDir => {
+            "バックアップの場所を決められません (AISM_DATA_DIR か HOME を設定してください)".into()
+        }
+        Msg::ErrFilesExist(paths) => format!(
+            "次のファイルは既にあるか、内容が違います: {} (--force でバックアップしてから置き換えます)",
+            paths.join("、")
+        ),
+        Msg::ErrNoSuchBackup(id) => format!("バックアップが見つかりません: {id}"),
+        Msg::ErrAmbiguousBackup { prefix, candidates } => format!(
+            "{prefix:?} に当たるバックアップが複数あります: {}",
+            candidates.join("、")
+        ),
+        Msg::ErrBackupDamaged(d) => format!("バックアップが壊れています: {d}"),
+        Msg::ErrBackupVersion(v) => {
+            format!("このバックアップの schema_version は {v} で、この版の aism では読めません")
+        }
+        Msg::ErrUnstable(p) => {
+            format!("{p} が複製の途中で変わり続けました。もう一度実行してください")
+        }
+        Msg::ErrOutsideRoot(p) => {
+            format!("Claude Code のディレクトリの外を指すパスは受け付けません: {p}")
+        }
+        Msg::ErrFileMissing(p) => format!("ファイルが見つかりません: {p}"),
+        Msg::ErrRollback {
+            cause,
+            left,
+            backup,
+        } => {
+            let mut s = format!(
+                "{cause}。書き込みを完全には元に戻せず、残ったもの: {}",
+                left.join("、")
+            );
+            if let Some(b) = backup {
+                s.push_str(&format!(" (バックアップ: {b})"));
+            }
+            s
+        }
+        Msg::ErrVerifyFailed(id) => format!("バックアップ {id} が壊れています"),
+        Msg::ConfirmPrompt => "これらのファイルを書き込みますか? [y/N] ".into(),
+        Msg::Aborted => "何も書き込みませんでした".into(),
+        Msg::DryRun => "確認のみ (dry run): 何も書き込みませんでした".into(),
+        Msg::PlanImport { session, messages } => {
+            format!("セッション {session} を取り込みます ({messages} 件のメッセージ)")
+        }
+        Msg::PlanWrite { path, replace } => {
+            if *replace {
+                format!("{path} を置き換えます (先にバックアップを作ります)")
+            } else {
+                format!("{path} を作ります")
+            }
+        }
+        Msg::Imported { id, path } => format!("セッション {id} として取り込みました: {path}"),
+        Msg::BackupCreated { id, files, bytes } => {
+            format!("バックアップ {id}: {files} ファイル、{bytes} バイト")
+        }
+        Msg::BackedUpFirst(id) => format!("既存のファイルを先にバックアップしました: {id}"),
+        Msg::ColBackup => "バックアップ".into(),
+        Msg::ColCreated => "作成 (UTC)".into(),
+        Msg::ColReason => "理由".into(),
+        Msg::ColFiles => "ファイル数".into(),
+        Msg::ColSize => "バイト数".into(),
+        Msg::NoBackups => "バックアップはありません".into(),
+        Msg::VerifyOk { id, files } => {
+            format!("バックアップ {id}: {files} ファイルに問題はありません")
+        }
+        Msg::VerifyProblem(d) => format!("問題: {d}"),
+        Msg::PlanRestoreFile(p) => format!("{p} を復元します"),
+        Msg::PlanUnchangedFile(p) => format!("変更なし: {p}"),
+        Msg::PlanConflictFile(p) => format!("バックアップと内容が違います: {p}"),
+        Msg::NothingToRestore => {
+            "復元するものはありません (すべてのファイルが一致しています)".into()
+        }
+        Msg::Restored {
+            restored,
+            unchanged,
+            backup,
+        } => {
+            let mut s = format!("{restored} ファイルを復元しました (一致済み {unchanged})");
+            if let Some(b) = backup {
+                s.push_str(&format!("。復元前の状態はバックアップ {b} にあります"));
+            }
+            s
+        }
         Msg::ErrIo(d) => format!("入出力エラー: {d}"),
         Msg::ErrParse(d) => format!("データを読めませんでした: {d}"),
         Msg::ColSource => "ツール".into(),
@@ -164,6 +259,19 @@ fn warning(code: WarningCode, args: &[String], fallback: &str) -> String {
             "Cursor の {} のデータベースを複製できなかったため、直近の内容が欠けている可能性があります",
             a(0)
         ),
+        WarningCode::NotImported => {
+            let what = match a(0) {
+                "system-message" => "システムメッセージ",
+                "thinking" => "思考",
+                "empty-message" => "空のメッセージ",
+                other => other,
+            };
+            format!("取り込みでは書かなかったものがあります: {what}")
+        }
+        WarningCode::TimestampFilled => format!(
+            "{} 番目のメッセージに時刻がないため、近いメッセージの時刻で補いました",
+            a(0)
+        ),
         _ => fallback.to_string(),
     }
 }
@@ -177,6 +285,11 @@ aism - AI Session Manager
   list         セッションを新しい順に一覧表示する
   show <ID>    セッションを Markdown で表示する
   export <ID>  セッションをファイルまたは標準出力へ書き出す
+  import <ID>  セッションを Claude Code へ取り込む (--from-json FILE: JSON から取り込む)
+  backup create <ID>   Claude Code のセッションの生ファイルを複製する
+  backup list          バックアップの一覧
+  backup verify <ID>   バックアップの複製が壊れていないか確かめる
+  restore <ID>         バックアップから元の場所へ戻す
   search <語>...  すべてのセッションの本文を検索する (すべての語を 1 つのメッセージに含むもの)
   index        検索の索引を更新する (--rebuild: 作り直す、--clear: 削除する)
   config show                  有効な言語と、その決まり方を表示する
@@ -219,13 +332,39 @@ $XDG_DATA_HOME/aism、~/.local/share/aism) に置きます。読めるのは所�
 作り直せます。`aism index --clear` で削除できます。
 
 export のオプション:
-  --format <markdown|json>  出力形式 (既定: markdown)
+  --format <markdown|json|handoff>  出力形式 (既定: markdown)。handoff は、別の AI ツールの
+                            チャットに貼る引き継ぎ用のテキスト (要約はせず、発言の記録を並べる)
+  --max-chars <N>           handoff の長さの上限。超えるときは古い発言から省く
   -o, --output <FILE>       標準出力ではなく FILE に書く
   --force                   既存の FILE を上書きする
+
+import のオプション:
+  --from-json <FILE>        <ID> の代わりに、aism の JSON (export --format json) から取り込む
+  --to <claude>             取り込み先 (既定: claude。v0.1.0 は claude のみ)
+  --cwd <PATH>              取り込み後の作業ディレクトリ (既定: 元の値。無ければ必須)
+  --new-id                  取り込み先の ID を新しく作る (既定は、元の ID から決まる値)
+  --force                   取り込み済みのファイルを、バックアップしてから置き換える
+  -y, --yes                 書き込みの確認を省く
+  --dry-run                 何も書かずに、書き込む場所だけを表示する
+  取り込むのは有効な枝のメッセージで、思考とシステムメッセージは書きません。
+  取り込んだセッションを Claude Code が再開できるかは、確認した版 (README に記載) だけで確かめています。
+
+backup list のオプション:
+  --format <table|json>     出力形式 (既定: table)
+
+restore のオプション:
+  --force                   内容が違うファイルを、現在の状態をバックアップしてから置き換える
+  -y, --yes                 書き込みの確認を省く
+  --dry-run                 何も書かずに、復元の内容だけを表示する
+  <ID> はバックアップの ID か、1 件に決まる先頭の部分です。
+
+バックアップは $AISM_DATA_DIR (無ければ $XDG_DATA_HOME/aism、~/.local/share/aism) の backups/
+に置きます。会話の全文が入るので、読めるのは所有者だけです。自動では削除しません。
 
 言語の決まり方: --lang、AISM_LANG、設定ファイル、OS のロケール (LC_ALL、LC_MESSAGES、LANG)、英語の順。
 設定ファイル: $AISM_CONFIG_DIR/config.json、無ければ $XDG_CONFIG_HOME/aism/、~/.config/aism/。
 
 JSON にはツールの入力と結果が全文で入ります。秘密情報が含まれる場合があります。
-Claude Code のディレクトリの中への書き込みは、常に拒否します。
+export の出力先を、読み取り元のディレクトリの中にすることはできません。
+import と restore だけが Claude Code のディレクトリに書き込み、既存のファイルは黙って上書きしません。
 ";

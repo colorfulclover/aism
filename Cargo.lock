@@ -16,6 +16,7 @@ dependencies = [
 name = "aism-cli"
 version = "0.1.0-alpha.2"
 dependencies = [
+ "aism-backup",
  "aism-core",
  "aism-export",
  "aism-index",

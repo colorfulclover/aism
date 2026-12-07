@@ -87,6 +87,53 @@ impl ClaudeCodeSource {
     }
 }
 
+impl ClaudeCodeSource {
+    /// Every file that belongs to a session, as paths relative to the `projects`
+    /// directory: the transcript, and everything in the directory named after
+    /// the session (the custom title, sub-agent records). If the same id exists
+    /// in several projects, all of them are included. Symbolic links are not
+    /// followed.
+    ///
+    /// Returns [`Error::NotFound`] when there is no transcript with that id.
+    pub fn session_files(&self, id: &SessionId) -> Result<Vec<PathBuf>> {
+        if !discovery::is_safe_id(&id.0) {
+            return Err(Error::NotFound(id.0.clone()));
+        }
+        let mains = discovery::find_by_id(&self.root, &id.0)?;
+        if mains.is_empty() {
+            return Err(Error::NotFound(id.0.clone()));
+        }
+        let mut files = Vec::new();
+        for main in mains {
+            let companion = main.with_extension("");
+            files.push(main);
+            if companion.is_dir() {
+                collect_files(&companion, &mut files)?;
+            }
+        }
+        let mut relative: Vec<PathBuf> = files
+            .iter()
+            .filter_map(|f| f.strip_prefix(&self.root).ok().map(Path::to_path_buf))
+            .collect();
+        relative.sort();
+        Ok(relative)
+    }
+}
+
+/// All regular files under `dir`, without following symbolic links.
+fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            collect_files(&entry.path(), out)?;
+        } else if kind.is_file() {
+            out.push(entry.path());
+        }
+    }
+    Ok(())
+}
+
 impl SessionSource for ClaudeCodeSource {
     fn name(&self) -> &str {
         "claude-code"

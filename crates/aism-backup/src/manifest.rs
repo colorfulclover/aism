@@ -13,6 +13,17 @@ pub enum Reason {
     PreRestore,
 }
 
+impl Reason {
+    /// The name used in `manifest.json` and in listings.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Reason::Manual => "manual",
+            Reason::PreForceImport => "pre-force-import",
+            Reason::PreRestore => "pre-restore",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestFile {
     pub relative_path: String,
@@ -98,6 +109,12 @@ mod tests {
     fn manifest_round_trips_and_names_the_reason_in_kebab_case() {
         let json = serde_json::to_string(&sample()).unwrap();
         assert!(json.contains("\"reason\":\"pre-force-import\""));
+        for r in [Reason::Manual, Reason::PreForceImport, Reason::PreRestore] {
+            assert_eq!(
+                serde_json::to_string(&r).unwrap(),
+                format!("\"{}\"", r.as_str())
+            );
+        }
         assert!(!json.contains("\"mode\""), "absent modes are not written");
         assert_eq!(parse_versioned::<Manifest>(&json).unwrap(), sample());
     }

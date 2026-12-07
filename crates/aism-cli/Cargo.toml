@@ -17,6 +17,7 @@ name = "aism"
 path = "src/main.rs"
 
 [dependencies]
+aism-backup = { path = "../aism-backup" }
 aism-core = { path = "../aism-core" }
 aism-export = { path = "../aism-export" }
 aism-index = { path = "../aism-index" }

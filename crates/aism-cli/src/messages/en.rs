@@ -62,6 +62,89 @@ pub fn render(msg: &Msg) -> String {
             format!("refusing to write inside the source directory: {p}")
         }
         Msg::Exported(p) => format!("wrote {p}"),
+        Msg::ErrNeedCwd => "the session has no working directory; give one with --cwd".into(),
+        Msg::ErrNoClaudeDir(p) => {
+            format!("the Claude Code directory does not exist: {p} (use --claude-dir to name it)")
+        }
+        Msg::ErrAlreadyImported(p) => format!(
+            "already imported: {p} (--force replaces it after a backup; --new-id imports it again as a new session)"
+        ),
+        Msg::ErrConfirmNeeded => {
+            "confirmation is needed, so nothing was written (run again with --yes)".into()
+        }
+        Msg::ErrNoBackupDir => "cannot decide where backups go (set AISM_DATA_DIR or HOME)".into(),
+        Msg::ErrFilesExist(paths) => format!(
+            "these files already exist or differ: {} (--force replaces them after a backup)",
+            paths.join(", ")
+        ),
+        Msg::ErrNoSuchBackup(id) => format!("no such backup: {id}"),
+        Msg::ErrAmbiguousBackup { prefix, candidates } => format!(
+            "{prefix:?} matches several backups: {}",
+            candidates.join(", ")
+        ),
+        Msg::ErrBackupDamaged(d) => format!("the backup is damaged: {d}"),
+        Msg::ErrBackupVersion(v) => {
+            format!("the backup has schema_version {v}, which this version of aism cannot read")
+        }
+        Msg::ErrUnstable(p) => format!("{p} kept changing while it was copied; try again"),
+        Msg::ErrOutsideRoot(p) => format!("refusing a path outside the Claude Code directory: {p}"),
+        Msg::ErrFileMissing(p) => format!("file not found: {p}"),
+        Msg::ErrRollback {
+            cause,
+            left,
+            backup,
+        } => {
+            let mut s = format!(
+                "{cause}; the write could not be fully undone, left behind: {}",
+                left.join(", ")
+            );
+            if let Some(b) = backup {
+                s.push_str(&format!(" (backup: {b})"));
+            }
+            s
+        }
+        Msg::ErrVerifyFailed(id) => format!("backup {id} is damaged"),
+        Msg::ConfirmPrompt => "Write these files? [y/N] ".into(),
+        Msg::Aborted => "nothing was written".into(),
+        Msg::DryRun => "dry run: nothing was written".into(),
+        Msg::PlanImport { session, messages } => {
+            format!("will import session {session} ({messages} messages)")
+        }
+        Msg::PlanWrite { path, replace } => {
+            if *replace {
+                format!("will replace {path} (a backup is made first)")
+            } else {
+                format!("will create {path}")
+            }
+        }
+        Msg::Imported { id, path } => format!("imported as session {id}: {path}"),
+        Msg::BackupCreated { id, files, bytes } => {
+            format!("backup {id}: {files} files, {bytes} bytes")
+        }
+        Msg::BackedUpFirst(id) => format!("the existing file was backed up first: {id}"),
+        Msg::ColBackup => "BACKUP".into(),
+        Msg::ColCreated => "CREATED (UTC)".into(),
+        Msg::ColReason => "REASON".into(),
+        Msg::ColFiles => "FILES".into(),
+        Msg::ColSize => "BYTES".into(),
+        Msg::NoBackups => "no backups".into(),
+        Msg::VerifyOk { id, files } => format!("backup {id}: {files} files are intact"),
+        Msg::VerifyProblem(d) => format!("problem: {d}"),
+        Msg::PlanRestoreFile(p) => format!("will restore {p}"),
+        Msg::PlanUnchangedFile(p) => format!("unchanged: {p}"),
+        Msg::PlanConflictFile(p) => format!("differs from the backup: {p}"),
+        Msg::NothingToRestore => "nothing to restore: every file already matches".into(),
+        Msg::Restored {
+            restored,
+            unchanged,
+            backup,
+        } => {
+            let mut s = format!("restored {restored} files ({unchanged} already matched)");
+            if let Some(b) = backup {
+                s.push_str(&format!("; the previous state is in backup {b}"));
+            }
+            s
+        }
         Msg::ErrIo(d) => format!("I/O error: {d}"),
         Msg::ErrParse(d) => format!("could not read the data: {d}"),
         Msg::ColSource => "SOURCE".into(),
@@ -110,6 +193,11 @@ Commands:
   list         List sessions, newest first
   show <ID>    Print a session as Markdown
   export <ID>  Export a session to a file or standard output
+  import <ID>  Import a session into Claude Code (--from-json FILE: from a JSON file)
+  backup create <ID>   Copy the raw files of a Claude Code session
+  backup list          List backups
+  backup verify <ID>   Check that a backup's copies are intact
+  restore <ID>         Put a backup back where it came from
   search <WORD>...  Search the text of all sessions (every word in one message)
   index        Update the search index (--rebuild: build again, --clear: delete it)
   config show                  Show the effective language and where it comes from
@@ -153,13 +241,39 @@ under $AISM_DATA_DIR (else $XDG_DATA_HOME/aism, ~/.local/share/aism). It is only
 readable by you and can be rebuilt at any time. `aism index --clear` deletes it.
 
 Options for export:
-  --format <markdown|json>  Output format (default: markdown)
+  --format <markdown|json|handoff>  Output format (default: markdown). handoff is text to
+                            paste into another AI tool's chat (it lists the conversation; it does not summarize)
+  --max-chars <N>           Length limit for handoff; the earliest messages are left out
   -o, --output <FILE>       Write to FILE instead of standard output
   --force                   Overwrite an existing FILE
+
+Options for import:
+  --from-json <FILE>        Import from aism JSON (export --format json) instead of <ID>
+  --to <claude>             Where to import (default: claude; the only one in v0.1.0)
+  --cwd <PATH>              Working directory of the imported session (default: the original; required if none)
+  --new-id                  Give the imported session a new id (default: derived from the original id)
+  --force                   Replace an already imported file, after backing it up
+  -y, --yes                 Do not ask for confirmation before writing
+  --dry-run                 Write nothing; show where files would go
+  The active branch is imported; thinking and system messages are not written.
+  Whether Claude Code can resume an imported session is checked only on the version named in the README.
+
+Options for backup list:
+  --format <table|json>     Output format (default: table)
+
+Options for restore:
+  --force                   Replace files whose content differs, after backing up their current state
+  -y, --yes                 Do not ask for confirmation before writing
+  --dry-run                 Write nothing; show what would be restored
+  <ID> is a backup id or any unique prefix of it.
+
+Backups live in backups/ under $AISM_DATA_DIR (else $XDG_DATA_HOME/aism, ~/.local/share/aism).
+They hold whole conversations, so only you can read them. aism never deletes them.
 
 Language order: --lang, AISM_LANG, config file, OS locale (LC_ALL, LC_MESSAGES, LANG), English.
 Config file: $AISM_CONFIG_DIR/config.json, else $XDG_CONFIG_HOME/aism/, else ~/.config/aism/.
 
 JSON contains tool inputs and results in full; they may include secrets.
-Writing inside the Claude Code directory is always refused.
+export never writes inside a source directory. Only import and restore write to the Claude Code
+directory, and they never overwrite an existing file silently.
 ";

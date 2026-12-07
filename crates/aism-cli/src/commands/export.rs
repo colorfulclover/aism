@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use aism_core::{Exporter, Session, SessionId};
 use aism_export::{
-    BranchSelection, ExportOptions, JsonExporter, Language, MarkdownExporter, ToolDetail,
+    BranchSelection, ExportOptions, HandoffExporter, JsonExporter, Language, MarkdownExporter,
+    ToolDetail,
 };
 
 use crate::args::{BranchesArg, ContentArgs, ExportFormat, ToolDetailArg};
@@ -21,6 +22,7 @@ pub struct Request<'a> {
     pub content: &'a ContentArgs,
     pub output: Option<&'a Path>,
     pub force: bool,
+    pub max_chars: Option<usize>,
     pub lang: Language,
 }
 
@@ -93,11 +95,22 @@ fn exporter(req: &Request<'_>) -> Box<dyn Exporter> {
     match req.format {
         ExportFormat::Markdown => Box::new(MarkdownExporter::new(options)),
         ExportFormat::Json => Box::new(JsonExporter::new(options)),
+        ExportFormat::Handoff => {
+            let exporter = HandoffExporter::new(options);
+            Box::new(match req.max_chars {
+                Some(n) => exporter.with_max_chars(n),
+                None => exporter,
+            })
+        }
     }
 }
 
 /// Resolves `prefix` to one session, loads it and reports its warnings.
-fn load(selection: &Selection, prefix: &str, rep: &mut Reporter<'_>) -> Result<Session, u8> {
+pub(crate) fn load(
+    selection: &Selection,
+    prefix: &str,
+    rep: &mut Reporter<'_>,
+) -> Result<Session, u8> {
     let (opened, id) = resolve(selection, prefix, rep)?;
     match opened.source.load(&id) {
         Ok(c) => {
@@ -113,7 +126,7 @@ fn load(selection: &Selection, prefix: &str, rep: &mut Reporter<'_>) -> Result<S
 
 /// Finds the one session `prefix` names. `tool:id` limits the search to one
 /// tool. An exact id wins over longer ids that start with it.
-fn resolve<'a>(
+pub(crate) fn resolve<'a>(
     selection: &'a Selection,
     prefix: &str,
     rep: &mut Reporter<'_>,

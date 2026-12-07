@@ -352,6 +352,19 @@ fn help_mentions_every_option_in_every_language() {
         "--thinking",
         "--no-thinking",
         "--tool-detail",
+        "handoff",
+        "--max-chars",
+        "import",
+        "--from-json",
+        "--to",
+        "--cwd",
+        "--new-id",
+        "--yes",
+        "--dry-run",
+        "backup create",
+        "backup list",
+        "backup verify",
+        "restore",
     ];
     for lang in ["en", "ja"] {
         let help = aism(&["--help", "--lang", lang], &[]).stdout;

@@ -96,9 +96,74 @@ pub enum Command {
         output: Option<PathBuf>,
         #[arg(long)]
         force: bool,
+        /// Length limit for `--format handoff`.
+        #[arg(long = "max-chars", value_name = "N")]
+        max_chars: Option<usize>,
         #[command(flatten)]
         content: ContentArgs,
     },
+    /// Import a session into Claude Code.
+    Import {
+        /// Session id or a unique prefix of it.
+        #[arg(required_unless_present = "from_json", conflicts_with = "from_json")]
+        id: Option<String>,
+        /// Import from aism JSON instead of a session id.
+        #[arg(long = "from-json", value_name = "FILE")]
+        from_json: Option<PathBuf>,
+        #[arg(long, value_enum, default_value_t = ImportTarget::Claude)]
+        to: ImportTarget,
+        /// Working directory of the imported session.
+        #[arg(long, value_name = "PATH")]
+        cwd: Option<String>,
+        #[arg(long = "new-id")]
+        new_id: bool,
+        #[arg(long)]
+        force: bool,
+        #[arg(short = 'y', long)]
+        yes: bool,
+        #[arg(long = "dry-run")]
+        dry_run: bool,
+    },
+    /// Copy, list and check backups of Claude Code sessions.
+    Backup {
+        #[command(subcommand)]
+        action: BackupAction,
+    },
+    /// Put a backup back where it came from.
+    Restore {
+        /// Backup id or a unique prefix of it.
+        backup: String,
+        #[arg(long)]
+        force: bool,
+        #[arg(short = 'y', long)]
+        yes: bool,
+        #[arg(long = "dry-run")]
+        dry_run: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum BackupAction {
+    /// Copy the raw files of a session.
+    Create {
+        /// Session id or a unique prefix of it.
+        id: String,
+    },
+    /// List backups, newest first.
+    List {
+        #[arg(long, value_enum, default_value_t = ListFormat::Table)]
+        format: ListFormat,
+    },
+    /// Check the copies against the manifest.
+    Verify {
+        /// Backup id or a unique prefix of it.
+        id: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ImportTarget {
+    Claude,
 }
 
 #[derive(Debug, Subcommand)]
@@ -135,6 +200,7 @@ pub struct ContentArgs {
 pub enum ExportFormat {
     Markdown,
     Json,
+    Handoff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

@@ -1,6 +1,9 @@
+pub mod backup;
 pub mod config;
 pub mod export;
+pub mod import;
 pub mod index;
 pub mod list;
+pub mod restore;
 pub mod search;
 pub mod show;

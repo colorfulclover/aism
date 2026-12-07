@@ -145,6 +145,15 @@ fn build_cursor(env: &Env, dirs: &Dirs) -> Result<Collected<Built>> {
     Ok(Collected::new(built(Box::new(s), roots, exists)))
 }
 
+/// The Claude Code `projects` directory, where `import` and `restore` write.
+/// Nothing is opened. Warnings (such as a fallback from `CLAUDE_CONFIG_DIR`)
+/// are returned with it.
+pub fn claude_root(env: &Env, dirs: &Dirs) -> Result<Collected<PathBuf>> {
+    let found = build_claude(env, dirs)?;
+    let root = found.value.roots.first().cloned().unwrap_or_default();
+    Ok(Collected::new(root).with_warnings(found.warnings))
+}
+
 /// Data directories of all known tools, whatever is selected. Nothing is
 /// opened and nothing is reported.
 pub fn protected_roots(env: &Env, dirs: &Dirs) -> Vec<PathBuf> {

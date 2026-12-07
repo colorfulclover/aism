@@ -16,6 +16,12 @@ pub struct Cli {
     /// Language of this run (`ja` or `en`).
     #[arg(long, global = true, value_name = "LANG")]
     pub lang: Option<String>,
+    /// Only this tool (`claude` or `antigravity`).
+    #[arg(long, global = true, value_name = "NAME")]
+    pub source: Option<String>,
+    /// The Antigravity CLI data directory.
+    #[arg(long = "antigravity-dir", global = true, value_name = "PATH")]
+    pub antigravity_dir: Option<PathBuf>,
     /// The Claude Code `projects` directory.
     #[arg(long = "claude-dir", global = true, value_name = "PATH")]
     pub claude_dir: Option<PathBuf>,
@@ -46,6 +52,28 @@ pub enum Command {
         id: String,
         #[command(flatten)]
         content: ContentArgs,
+    },
+    /// Update the search index, rebuild it, or delete it.
+    Index {
+        /// Delete the index and build it again.
+        #[arg(long, conflicts_with = "clear")]
+        rebuild: bool,
+        /// Delete the index file.
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Search the text of all sessions.
+    Search {
+        /// Words that must all appear in one message.
+        #[arg(required = true, num_args = 1..)]
+        terms: Vec<String>,
+        #[arg(long, value_name = "N", default_value_t = 20)]
+        limit: usize,
+        #[arg(long, value_enum, default_value_t = ListFormat::Table)]
+        format: ListFormat,
+        /// Search the index as it is, without updating it first.
+        #[arg(long = "no-update")]
+        no_update: bool,
     },
     /// Show or change the saved settings.
     Config {

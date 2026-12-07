@@ -7,19 +7,17 @@ mod config;
 mod env;
 mod messages;
 mod output;
+mod sources;
 mod table;
 
-use std::io::{self, Write};
-use std::path::PathBuf;
-
 use aism_export::Language;
-use aism_source_claude::ClaudeCodeSource;
 use clap::Parser;
+use std::io::{self, Write};
 
 use args::{Cli, Command};
 pub use env::Env;
 use messages::Msg;
-use output::{Reporter, core_error};
+use output::Reporter;
 
 pub const EXIT_OK: u8 = 0;
 pub const EXIT_ERROR: u8 = 1;
@@ -69,74 +67,94 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
         return EXIT_USAGE;
     };
 
-    let dir = cli.claude_dir;
+    if let Some(name) = cli.source.as_deref()
+        && !sources::names().contains(&name)
+    {
+        rep.usage(Msg::UsageUnknownSource {
+            value: name.to_string(),
+            valid: sources::names().join(", "),
+        });
+        return EXIT_USAGE;
+    }
+    let dirs = sources::Dirs {
+        claude: cli.claude_dir,
+        antigravity: cli.antigravity_dir,
+    };
+    let selected = cli.source;
     match command {
         Command::Config { action } => {
             commands::config::run(&action, env, &config, (lang, lang_source), out, &mut rep)
         }
-        Command::List { format, limit } => with_source(dir, env, &mut rep, |source, rep| {
-            commands::list::run(source, format, limit, out, rep)
+        Command::Index { rebuild, clear } => {
+            let selection = sources::Selection {
+                opened: Vec::new(),
+                protected: sources::protected_roots(env, &dirs),
+            };
+            if clear {
+                commands::index::run(env, &selection, rebuild, clear, &mut rep)
+            } else {
+                with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
+                    commands::index::run(env, s, rebuild, clear, rep)
+                })
+            }
+        }
+        Command::Search {
+            terms,
+            limit,
+            format,
+            no_update,
+        } => with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
+            let req = commands::search::Request {
+                terms: &terms,
+                limit,
+                format,
+                no_update,
+                source: selected.as_deref(),
+            };
+            commands::search::run(env, s, &req, out, rep)
         }),
-        Command::Show { id, content } => with_source(dir, env, &mut rep, |source, rep| {
-            commands::show::run(source, source.root(), &id, &content, lang, out, rep)
-        }),
+        Command::List { format, limit } => {
+            with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
+                commands::list::run(&s.opened, format, limit, out, rep)
+            })
+        }
+        Command::Show { id, content } => {
+            with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
+                commands::show::run(s, &id, &content, lang, out, rep)
+            })
+        }
         Command::Export {
             id,
             format,
             output,
             force,
             content,
-        } => with_source(dir, env, &mut rep, |source, rep| {
+        } => with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
             let req = commands::export::Request {
                 id: &id,
                 format,
                 content: &content,
                 output: output.as_deref(),
                 force,
-                root: source.root(),
                 lang,
             };
-            commands::export::run(source, &req, out, rep)
+            commands::export::run(s, &req, out, rep)
         }),
     }
 }
 
-/// Opens the Claude Code source and runs `f` with it. Commands that do not
+/// Opens the selected tools and runs `f` with them. Commands that do not
 /// read sessions (such as `config`) never come here.
-fn with_source(
-    claude_dir: Option<PathBuf>,
+fn with_sources(
     env: &Env,
+    dirs: &sources::Dirs,
+    selected: Option<&str>,
     rep: &mut Reporter<'_>,
-    f: impl FnOnce(&ClaudeCodeSource, &mut Reporter<'_>) -> u8,
+    f: impl FnOnce(&sources::Selection, &mut Reporter<'_>) -> u8,
 ) -> u8 {
-    match open_source(claude_dir, env, rep) {
-        Ok(source) => f(&source, rep),
+    match sources::open(env, dirs, selected, rep) {
+        Ok(selection) => f(&selection, rep),
         Err(code) => code,
-    }
-}
-
-fn open_source(
-    claude_dir: Option<PathBuf>,
-    env: &Env,
-    rep: &mut Reporter<'_>,
-) -> Result<ClaudeCodeSource, u8> {
-    if let Some(dir) = claude_dir {
-        return Ok(ClaudeCodeSource::new(dir));
-    }
-    let home = env
-        .get("HOME")
-        .or_else(|| env.get("USERPROFILE"))
-        .map(PathBuf::from);
-    let config_dir = env.get("CLAUDE_CONFIG_DIR").map(PathBuf::from);
-    match ClaudeCodeSource::from_dirs(config_dir, home) {
-        Ok(found) => {
-            rep.warnings(&found.warnings);
-            Ok(found.value)
-        }
-        Err(e) => {
-            rep.error(core_error(&e));
-            Err(EXIT_ERROR)
-        }
     }
 }
 

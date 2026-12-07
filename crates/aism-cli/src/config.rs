@@ -61,6 +61,21 @@ fn read_object(path: &Path) -> Result<Option<Object>, ReadError> {
     }
 }
 
+/// The directory of the search index (ADR-0012): `AISM_DATA_DIR`, then
+/// `XDG_DATA_HOME/aism`, `~/.local/share/aism`, `%LOCALAPPDATA%\\aism`.
+pub fn data_dir(env: &Env) -> Option<PathBuf> {
+    if let Some(d) = env.get("AISM_DATA_DIR") {
+        Some(PathBuf::from(d))
+    } else if let Some(x) = env.get("XDG_DATA_HOME") {
+        Some(PathBuf::from(x).join("aism"))
+    } else if let Some(h) = env.get("HOME") {
+        Some(PathBuf::from(h).join(".local").join("share").join("aism"))
+    } else {
+        env.get("LOCALAPPDATA")
+            .map(|a| PathBuf::from(a).join("aism"))
+    }
+}
+
 /// Reads the config. A missing file is an empty config; a broken one is
 /// ignored and reported as a warning.
 pub fn load(env: &Env) -> (Config, Vec<Msg>) {

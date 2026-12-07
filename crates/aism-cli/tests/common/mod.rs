@@ -42,6 +42,12 @@ pub fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../aism-source-claude/tests/fixtures/projects")
 }
 
+/// The synthetic Antigravity CLI directory owned by the adapter's tests (read only).
+pub fn ag_fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../aism-source-antigravity/tests/fixtures/antigravity-cli")
+}
+
 pub struct Out {
     pub code: u8,
     pub stdout: String,

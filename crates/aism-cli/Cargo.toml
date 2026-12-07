@@ -16,6 +16,8 @@ path = "src/main.rs"
 [dependencies]
 aism-core = { path = "../aism-core" }
 aism-export = { path = "../aism-export" }
+aism-index = { path = "../aism-index" }
+aism-source-antigravity = { path = "../aism-source-antigravity" }
 aism-source-claude = { path = "../aism-source-claude" }
 clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "error-context"] }
 serde = { version = "1", features = ["derive"] }

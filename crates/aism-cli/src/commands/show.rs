@@ -1,17 +1,16 @@
 use std::io::Write;
 
-use aism_core::SessionSource;
 use aism_export::Language;
 
 use crate::args::{ContentArgs, ExportFormat};
 use crate::output::Reporter;
+use crate::sources::Selection;
 
 use super::export::{self, Request};
 
 /// `show <id>` is `export <id> --format markdown` to standard output.
 pub fn run(
-    source: &dyn SessionSource,
-    root: &std::path::Path,
+    selection: &Selection,
     id: &str,
     content: &ContentArgs,
     lang: Language,
@@ -24,8 +23,7 @@ pub fn run(
         content,
         output: None,
         force: false,
-        root,
         lang,
     };
-    export::run(source, &req, out, rep)
+    export::run(selection, &req, out, rep)
 }

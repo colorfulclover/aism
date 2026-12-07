@@ -13,6 +13,9 @@ pub fn render(msg: &Msg) -> String {
         Msg::UsageUnknownCommand(c) => format!("不明なコマンドです: {c}"),
         Msg::UsageMissingCommand => "コマンドを指定してください".into(),
         Msg::UsageConflict(a) => format!("同時に使えないオプションです: {a}"),
+        Msg::UsageUnknownSource { value, valid } => {
+            format!("未対応のツールです: {value:?} (使えるもの: {valid})")
+        }
         Msg::UsageInvalidLang(v) => {
             format!("未対応の言語です: {v:?} (ja か en を指定してください)")
         }
@@ -71,11 +74,39 @@ pub fn render(msg: &Msg) -> String {
         Msg::Exported(p) => format!("{p} に書き出しました"),
         Msg::ErrIo(d) => format!("入出力エラー: {d}"),
         Msg::ErrParse(d) => format!("データを読めませんでした: {d}"),
+        Msg::ColSource => "ツール".into(),
         Msg::ColId => "ID".into(),
         Msg::ColUpdated => "更新 (UTC)".into(),
         Msg::ColMessages => "件数".into(),
         Msg::ColTitle => "タイトル".into(),
         Msg::NoSessions => "セッションが見つかりません".into(),
+        Msg::ColTime => "時刻 (UTC)".into(),
+        Msg::ColRole => "発言者".into(),
+        Msg::ColSnippet => "抜粋".into(),
+        Msg::RoleUser => "ユーザー".into(),
+        Msg::RoleAssistant => "アシスタント".into(),
+        Msg::NoHits => "一致するものがありません".into(),
+        Msg::IndexEmptyHint => "検索の索引が空です (`aism index` を実行してください)".into(),
+        Msg::IndexProgress { tool, done, total } => {
+            format!("{tool}: {total} 件中 {done} 件を読みました")
+        }
+        Msg::IndexSynced {
+            tool,
+            added,
+            updated,
+            removed,
+            unchanged,
+            skipped,
+        } => format!(
+            "{tool}: 追加 {added}、更新 {updated}、削除 {removed}、変更なし {unchanged}、読めず飛ばした {skipped}"
+        ),
+        Msg::IndexCleared(p) => format!("検索の索引 {p} を削除しました"),
+        Msg::ErrNoDataDir => {
+            "検索の索引の場所を決められません (AISM_DATA_DIR か HOME を設定してください)".into()
+        }
+        Msg::ErrIndexInsideSource(p) => {
+            format!("読み取り元のディレクトリの中には検索の索引を置けません: {p}")
+        }
         Msg::Help => HELP.into(),
     }
 }
@@ -101,6 +132,17 @@ fn warning(code: WarningCode, args: &[String], fallback: &str) -> String {
             format!("読めないメッセージを飛ばしました: {}", a(0))
         }
         WarningCode::InvalidTimestamp => format!("読めない時刻を無視しました: {:?}", a(0)),
+        WarningCode::IndexRebuilt => {
+            let why = match a(0) {
+                "version" => "索引の形式が古い",
+                "policy" => "索引に入れる内容の方針が変わった",
+                _ => "索引が壊れている",
+            };
+            format!("検索の索引を作り直しました ({why})")
+        }
+        WarningCode::UnknownStepKind => {
+            format!("未知の種類のステップを飛ばしました: {}/{}", a(0), a(1))
+        }
         WarningCode::UnknownBlockType => {
             format!("未知の種類のブロックを飛ばしました: {:?}", a(0))
         }
@@ -131,16 +173,21 @@ aism - AI Session Manager
   list         セッションを新しい順に一覧表示する
   show <ID>    セッションを Markdown で表示する
   export <ID>  セッションをファイルまたは標準出力へ書き出す
+  search <語>...  すべてのセッションの本文を検索する (すべての語を 1 つのメッセージに含むもの)
+  index        検索の索引を更新する (--rebuild: 作り直す、--clear: 削除する)
   config show                  有効な言語と、その決まり方を表示する
   config get language          保存した言語を表示する (未設定なら何も出さない)
   config set language <ja|en>  既定の言語を保存する
   config unset language        保存した言語を消す
 
-<ID> はセッション ID か、1 件に決まる先頭の部分です。
+<ID> はセッション ID か、1 件に決まる先頭の部分です。複数のツールに同じ ID があるときは、
+claude:<ID> や antigravity:<ID> のようにツール名を付けます。
 
 すべてのコマンドで使うオプション:
   --lang <ja|en>      この実行で使う言語
+  --source <NAME>     1 つのツールだけを対象にする: claude または antigravity (既定: すべて)
   --claude-dir <PATH> Claude Code の projects ディレクトリ
+  --antigravity-dir <PATH>  Antigravity CLI のデータのディレクトリ
   -q, --quiet         警告を表示しない
   -v, --verbose       警告をすべて表示する (既定は先頭 5 件)
   -h, --help          この案内を表示する
@@ -155,6 +202,15 @@ show と export のオプション:
   --thinking / --no-thinking            thinking を含める / 含めない
                                         (既定: Markdown は含めない、JSON は含める)
   --tool-detail <omit|summary|full>     Markdown のツールの出力 (既定: summary)
+
+search のオプション:
+  --limit <N>      最大 N 件まで表示する (既定: 20)
+  --format <table|json>  出力形式 (既定: table)
+  --no-update      索引を更新せず、今ある索引で検索する
+
+検索の索引は、セッションのユーザーとアシスタントの本文の複製で、$AISM_DATA_DIR (無ければ
+$XDG_DATA_HOME/aism、~/.local/share/aism) に置きます。読めるのは所有者だけで、いつでも
+作り直せます。`aism index --clear` で削除できます。
 
 export のオプション:
   --format <markdown|json>  出力形式 (既定: markdown)

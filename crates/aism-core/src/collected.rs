@@ -30,6 +30,9 @@ pub enum WarningCode {
     SessionUnreadable,
     /// A step of an unknown source or type was skipped. Args: source, type.
     UnknownStepKind,
+    /// The search index was deleted and created again. Args: reason
+    /// (`version`, `corrupt` or `policy`).
+    IndexRebuilt,
     /// The same session id exists in several places. Args: id, path used.
     DuplicateSessionId,
     /// `CLAUDE_CONFIG_DIR` was unusable and the default was used. Args: path.

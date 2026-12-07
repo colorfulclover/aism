@@ -16,7 +16,8 @@ fn list_table_prints_one_row_per_session_newest_first() {
     assert_eq!(o.code, 0, "{}", o.stderr);
     let lines: Vec<_> = o.stdout.lines().collect();
     assert_eq!(lines.len(), 8, "header + 7 sessions: {}", o.stdout);
-    assert!(lines[0].starts_with("ID"), "{}", lines[0]);
+    assert!(lines[0].starts_with("SOURCE  ID"), "{}", lines[0]);
+    assert!(lines[1].starts_with("claude  "), "{}", lines[1]);
     assert!(lines[0].contains("TITLE"));
     // newest first: the "Question" session (updated 2026-01-07) leads.
     assert!(

@@ -2,7 +2,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use aism_core::{Exporter, Session, SessionId, SessionSource};
+use aism_core::{Exporter, Session, SessionId};
 use aism_export::{
     BranchSelection, ExportOptions, JsonExporter, Language, MarkdownExporter, ToolDetail,
 };
@@ -10,6 +10,7 @@ use aism_export::{
 use crate::args::{BranchesArg, ContentArgs, ExportFormat, ToolDetailArg};
 use crate::messages::Msg;
 use crate::output::{Reporter, core_error};
+use crate::sources::{Opened, Selection};
 
 /// Ids listed when a prefix is ambiguous.
 const MAX_CANDIDATES: usize = 5;
@@ -20,20 +21,18 @@ pub struct Request<'a> {
     pub content: &'a ContentArgs,
     pub output: Option<&'a Path>,
     pub force: bool,
-    /// The directory sessions are read from; nothing is ever written inside it.
-    pub root: &'a Path,
     pub lang: Language,
 }
 
 pub fn run(
-    source: &dyn SessionSource,
+    selection: &Selection,
     req: &Request<'_>,
     out: &mut dyn Write,
     rep: &mut Reporter<'_>,
 ) -> u8 {
     // Check the destination before reading anything.
     if let Some(path) = req.output {
-        if is_inside(path, req.root) {
+        if selection.protected.iter().any(|root| is_inside(path, root)) {
             rep.error(Msg::ErrInsideSource(path.display().to_string()));
             return crate::EXIT_ERROR;
         }
@@ -42,7 +41,7 @@ pub fn run(
             return crate::EXIT_ERROR;
         }
     }
-    let session = match load(source, req.id, rep) {
+    let session = match load(selection, req.id, rep) {
         Ok(s) => s,
         Err(code) => return code,
     };
@@ -98,9 +97,9 @@ fn exporter(req: &Request<'_>) -> Box<dyn Exporter> {
 }
 
 /// Resolves `prefix` to one session, loads it and reports its warnings.
-fn load(source: &dyn SessionSource, prefix: &str, rep: &mut Reporter<'_>) -> Result<Session, u8> {
-    let id = resolve_id(source, prefix, rep)?;
-    match source.load(&id) {
+fn load(selection: &Selection, prefix: &str, rep: &mut Reporter<'_>) -> Result<Session, u8> {
+    let (opened, id) = resolve(selection, prefix, rep)?;
+    match opened.source.load(&id) {
         Ok(c) => {
             rep.warnings(&c.warnings);
             Ok(c.value)
@@ -112,46 +111,85 @@ fn load(source: &dyn SessionSource, prefix: &str, rep: &mut Reporter<'_>) -> Res
     }
 }
 
-fn resolve_id(
-    source: &dyn SessionSource,
+/// Finds the one session `prefix` names. `tool:id` limits the search to one
+/// tool. An exact id wins over longer ids that start with it.
+fn resolve<'a>(
+    selection: &'a Selection,
     prefix: &str,
     rep: &mut Reporter<'_>,
-) -> Result<SessionId, u8> {
+) -> Result<(&'a Opened, SessionId), u8> {
     let fail = |rep: &mut Reporter<'_>, msg| {
         rep.error(msg);
         Err(crate::EXIT_ERROR)
     };
-    if prefix.is_empty() {
-        return fail(rep, Msg::ErrNotFound(String::new()));
-    }
-    let listed = match source.list() {
-        Ok(l) => l,
-        Err(e) => return fail(rep, core_error(&e)),
+    // `claude:abc` names the tool only when it is one of the selected tools.
+    let (only, needle) = match prefix.split_once(':') {
+        Some((tool, rest)) if selection.opened.iter().any(|o| o.name == tool) => (Some(tool), rest),
+        _ => (None, prefix),
     };
-    let ids: Vec<&SessionId> = listed.value.iter().map(|s| &s.id).collect();
-    if let Some(exact) = ids.iter().find(|i| i.0 == prefix) {
-        return Ok((*exact).clone());
+    if needle.is_empty() {
+        return fail(rep, Msg::ErrNotFound(prefix.to_string()));
     }
-    let matches: Vec<&SessionId> = ids
-        .into_iter()
-        .filter(|i| i.0.starts_with(prefix))
+    let scope: Vec<&Opened> = selection
+        .opened
+        .iter()
+        .filter(|o| only.is_none_or(|t| o.name == t))
         .collect();
+
+    let mut all: Vec<(&Opened, SessionId)> = Vec::new();
+    for o in &scope {
+        match o.source.list() {
+            Ok(l) => all.extend(l.value.into_iter().map(|s| (*o, s.id))),
+            Err(e) => return fail(rep, core_error(&e)),
+        }
+    }
+    let exact: Vec<_> = all.iter().filter(|(_, id)| id.0 == needle).collect();
+    let matches: Vec<_> = if exact.is_empty() {
+        all.iter()
+            .filter(|(_, id)| id.0.starts_with(needle))
+            .collect()
+    } else {
+        exact
+    };
     match matches.as_slice() {
-        // Not listed (for example an empty session): let the source decide.
-        [] => Ok(SessionId(prefix.to_string())),
-        [one] => Ok((*one).clone()),
+        [(o, id)] => Ok((*o, id.clone())),
+        [] => {
+            // Not listed (an empty session, or a subagent run): let each tool decide.
+            let loadable: Vec<&&Opened> = scope
+                .iter()
+                .filter(|o| o.source.load(&SessionId(needle.to_string())).is_ok())
+                .collect();
+            match loadable.as_slice() {
+                [o] => Ok((**o, SessionId(needle.to_string()))),
+                [] => fail(rep, Msg::ErrNotFound(prefix.to_string())),
+                many => fail(
+                    rep,
+                    ambiguous(
+                        prefix,
+                        many.iter()
+                            .map(|o| format!("{}:{needle}", o.name))
+                            .collect(),
+                    ),
+                ),
+            }
+        }
         many => fail(
             rep,
-            Msg::ErrAmbiguous {
-                prefix: prefix.to_string(),
-                candidates: many
-                    .iter()
-                    .take(MAX_CANDIDATES)
-                    .map(|i| i.0.clone())
+            ambiguous(
+                prefix,
+                many.iter()
+                    .map(|(o, id)| format!("{}:{}", o.name, id.0))
                     .collect(),
-                more: many.len().saturating_sub(MAX_CANDIDATES),
-            },
+            ),
         ),
+    }
+}
+
+fn ambiguous(prefix: &str, qualified: Vec<String>) -> Msg {
+    Msg::ErrAmbiguous {
+        prefix: prefix.to_string(),
+        more: qualified.len().saturating_sub(MAX_CANDIDATES),
+        candidates: qualified.into_iter().take(MAX_CANDIDATES).collect(),
     }
 }
 
@@ -166,11 +204,11 @@ fn write_file(path: &Path, bytes: &[u8], force: bool) -> io::Result<()> {
 
 /// Whether `path` would end up inside `root`, following symlinks of the
 /// longest part that exists.
-fn is_inside(path: &Path, root: &Path) -> bool {
-    resolve(path).starts_with(resolve(root))
+pub(crate) fn is_inside(path: &Path, root: &Path) -> bool {
+    real_path(path).starts_with(real_path(root))
 }
 
-fn resolve(path: &Path) -> PathBuf {
+fn real_path(path: &Path) -> PathBuf {
     let abs = if path.is_absolute() {
         path.to_path_buf()
     } else {

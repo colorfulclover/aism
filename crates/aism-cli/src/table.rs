@@ -28,6 +28,15 @@ fn pad(s: &str, w: usize, right_align: bool) -> String {
     }
 }
 
+/// `2026-02-01 00:00` for a time (UTC, to the minute).
+pub fn minutes(t: aism_core::Timestamp) -> String {
+    t.to_rfc3339()
+        .chars()
+        .take(16)
+        .collect::<String>()
+        .replace('T', " ")
+}
+
 /// Replaces control characters with spaces and cuts to `max` characters.
 pub fn clip(s: &str, max: usize) -> String {
     let flat: String = s
@@ -42,21 +51,22 @@ pub fn clip(s: &str, max: usize) -> String {
     cut
 }
 
-/// Renders rows of four columns; the third is right-aligned.
-pub fn render(header: [String; 4], rows: &[[String; 4]]) -> String {
+/// Renders a header and rows of equal length. Every column but the last is
+/// padded to its widest cell; the columns listed in `right` are right-aligned.
+pub fn render(header: Vec<String>, rows: &[Vec<String>], right: &[usize]) -> String {
     let all = || std::iter::once(&header).chain(rows.iter());
-    let w: Vec<usize> = (0..3)
+    let last = header.len() - 1;
+    let w: Vec<usize> = (0..last)
         .map(|i| all().map(|r| display_width(&r[i])).max().unwrap_or(0))
         .collect();
     let mut out = String::new();
     for r in all() {
-        out.push_str(&format!(
-            "{}  {}  {}  {}\n",
-            pad(&r[0], w[0], false),
-            pad(&r[1], w[1], false),
-            pad(&r[2], w[2], true),
-            r[3]
-        ));
+        let mut cells: Vec<String> = (0..last)
+            .map(|i| pad(&r[i], w[i], right.contains(&i)))
+            .collect();
+        cells.push(r[last].clone());
+        out.push_str(&cells.join("  "));
+        out.push('\n');
     }
     out
 }
@@ -73,16 +83,16 @@ mod tests {
         assert_eq!(clip("a\nb\tc", 10), "a b c");
     }
 
+    fn v(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
     #[test]
     fn wide_headers_are_padded_by_display_width() {
         let t = render(
-            ["ID".into(), "更新".into(), "件数".into(), "タイトル".into()],
-            &[[
-                "abcdef12".into(),
-                "2026-02-01 00:00".into(),
-                "5".into(),
-                "t".into(),
-            ]],
+            v(&["ID", "更新", "件数", "タイトル"]),
+            &[v(&["abcdef12", "2026-02-01 00:00", "5", "t"])],
+            &[2],
         );
         let lines: Vec<_> = t.lines().collect();
         // "更新" is 4 columns wide, so 12 spaces fill the 16-column field.
@@ -96,16 +106,17 @@ mod tests {
     }
 
     #[test]
-    fn count_column_is_right_aligned() {
+    fn right_aligned_columns_and_five_columns() {
         let t = render(
-            ["ID".into(), "U".into(), "N".into(), "T".into()],
+            v(&["S", "ID", "U", "N", "T"]),
             &[
-                ["a".into(), "u".into(), "5".into(), "x".into()],
-                ["b".into(), "u".into(), "123".into(), "y".into()],
+                v(&["claude", "a", "u", "5", "x"]),
+                v(&["ag", "b", "u", "123", "y"]),
             ],
+            &[3],
         );
         let lines: Vec<_> = t.lines().collect();
-        assert_eq!(lines[1], "a   u    5  x");
-        assert_eq!(lines[2], "b   u  123  y");
+        assert_eq!(lines[1], "claude  a   u    5  x");
+        assert_eq!(lines[2], "ag      b   u  123  y");
     }
 }

@@ -1,31 +1,52 @@
+use std::cmp::Reverse;
 use std::io::Write;
 
-use aism_core::{SessionSource, SessionSummary, Timestamp};
+use aism_core::{SessionSummary, Timestamp};
 use serde::Serialize;
 
 use crate::args::ListFormat;
 use crate::messages::Msg;
 use crate::output::{Reporter, core_error};
+use crate::sources::Opened;
 use crate::table;
 
 const TITLE_WIDTH: usize = 60;
 
+struct Row {
+    source: &'static str,
+    summary: SessionSummary,
+}
+
 pub fn run(
-    source: &dyn SessionSource,
+    sources: &[Opened],
     format: ListFormat,
     limit: Option<usize>,
     out: &mut dyn Write,
     rep: &mut Reporter<'_>,
 ) -> u8 {
-    let listed = match source.list() {
-        Ok(c) => c,
-        Err(e) => {
-            rep.error(core_error(&e));
-            return 1;
+    let mut sessions: Vec<Row> = Vec::new();
+    for opened in sources {
+        match opened.source.list() {
+            Ok(c) => {
+                rep.warnings(&c.warnings);
+                sessions.extend(c.value.into_iter().map(|summary| Row {
+                    source: opened.name,
+                    summary,
+                }));
+            }
+            Err(e) => {
+                rep.error(core_error(&e));
+                return 1;
+            }
         }
-    };
-    rep.warnings(&listed.warnings);
-    let mut sessions = listed.value;
+    }
+    sessions.sort_by(|a, b| {
+        (Reverse(a.summary.updated_at), a.source, &a.summary.id.0).cmp(&(
+            Reverse(b.summary.updated_at),
+            b.source,
+            &b.summary.id.0,
+        ))
+    });
     if let Some(n) = limit {
         sessions.truncate(n);
     }
@@ -41,28 +62,25 @@ pub fn run(
     crate::finish_write(out.write_all(text.as_bytes()), rep)
 }
 
-fn minutes(t: Timestamp) -> String {
-    t.to_rfc3339()
-        .chars()
-        .take(16)
-        .collect::<String>()
-        .replace('T', " ")
-}
-
-fn table_text(sessions: &[SessionSummary], rep: &Reporter<'_>) -> String {
+fn table_text(sessions: &[Row], rep: &Reporter<'_>) -> String {
     let l = rep.lang;
-    let header = [
+    let header = vec![
+        Msg::ColSource.render(l),
         Msg::ColId.render(l),
         Msg::ColUpdated.render(l),
         Msg::ColMessages.render(l),
         Msg::ColTitle.render(l),
     ];
-    let rows: Vec<[String; 4]> = sessions
+    let rows: Vec<Vec<String>> = sessions
         .iter()
-        .map(|s| {
-            [
+        .map(|r| {
+            let s = &r.summary;
+            vec![
+                r.source.to_string(),
                 s.id.0.chars().take(8).collect(),
-                s.updated_at.map(minutes).unwrap_or_else(|| "-".into()),
+                s.updated_at
+                    .map(table::minutes)
+                    .unwrap_or_else(|| "-".into()),
                 s.message_count
                     .map(|n| n.to_string())
                     .unwrap_or_else(|| "-".into()),
@@ -73,7 +91,7 @@ fn table_text(sessions: &[SessionSummary], rep: &Reporter<'_>) -> String {
             ]
         })
         .collect();
-    table::render(header, &rows)
+    table::render(header, &rows, &[3])
 }
 
 #[derive(Serialize)]
@@ -84,6 +102,7 @@ struct ListJson<'a> {
 
 #[derive(Serialize)]
 struct SessionJson<'a> {
+    source: &'a str,
     id: &'a str,
     title: Option<&'a str>,
     cwd: Option<&'a str>,
@@ -93,12 +112,14 @@ struct SessionJson<'a> {
     message_count: Option<usize>,
 }
 
-fn json_text(sessions: &[SessionSummary]) -> String {
+fn json_text(sessions: &[Row]) -> String {
     let doc = ListJson {
         schema_version: 1,
         sessions: sessions
             .iter()
-            .map(|s| SessionJson {
+            .map(|r| (r.source, &r.summary))
+            .map(|(source, s)| SessionJson {
+                source,
                 id: &s.id.0,
                 title: s.title.as_deref(),
                 cwd: s.cwd.as_deref(),

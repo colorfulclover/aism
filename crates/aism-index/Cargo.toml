@@ -1,0 +1,10 @@
+[package]
+name = "aism-index"
+description = "Search index for aism (AI Session Manager)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aism-core = { path = "../aism-core" }
+rusqlite = { version = "0.37", features = ["bundled"] }

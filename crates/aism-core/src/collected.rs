@@ -37,6 +37,10 @@ pub enum WarningCode {
     DuplicateSessionId,
     /// `CLAUDE_CONFIG_DIR` was unusable and the default was used. Args: path.
     ConfigDirFallback,
+    /// A database with a write-ahead log could not be copied for reading, so
+    /// the original was opened without the log and recent rows may be missing.
+    /// Args: store (`cli` or `gui`).
+    SnapshotFallback,
 }
 
 /// A non-fatal problem found while reading, such as a broken line.

@@ -49,7 +49,13 @@ aism is in early development. The command line works today. A desktop app is pla
 |---|---|---|
 | Claude Code | Supported | `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`) |
 | Antigravity CLI | Supported | `~/.gemini/antigravity-cli` |
-| Cursor | Planned | |
+| Cursor (editor and CLI) | Supported | CLI: `~/.cursor/chats`. Editor: `~/Library/Application Support/Cursor` (macOS), `~/.config/Cursor` (Linux), `%APPDATA%\Cursor` (Windows) |
+
+A few things to know about Cursor:
+
+- Only the macOS location has been checked on a real machine. The Linux and Windows locations come from public reports and are unconfirmed.
+- If Cursor keeps its data somewhere else, or you run aism in WSL while Cursor runs on Windows, point aism at it with `--cursor-app-dir` (for example `/mnt/c/Users/<you>/AppData/Roaming/Cursor`). aism does not look for the Windows folders from inside WSL on its own.
+- Editor conversations stored in Cursor's newer format are not read yet.
 
 Importing sessions into another tool, and restoring from a backup, are planned too.
 
@@ -112,7 +118,7 @@ claude       11111111  2026-01-07 00:00         3  Question
 claude       11111111  2026-01-06 00:00         1  Title from prompt
 ```
 
-The ID column shows the first 8 characters. The sample sessions share a prefix, which real session IDs do not. Use `--source claude` or `--source antigravity` to look at one tool and `--format json` for scripts.
+The ID column shows the first 8 characters. The sample sessions share a prefix, which real session IDs do not. Use `--source claude`, `--source antigravity`, or `--source cursor` to look at one tool and `--format json` for scripts.
 
 Print a session as Markdown (output shortened here). An ID prefix is enough when it is unique, and `tool:id` picks a tool when the same ID exists in more than one:
 
@@ -181,7 +187,8 @@ aism config unset language
 | `AISM_CONFIG_DIR` | Where the settings file `config.json` lives (default `~/.config/aism`) |
 | `AISM_DATA_DIR` | Where the search index lives (default `~/.local/share/aism`) |
 | `CLAUDE_CONFIG_DIR` | Claude Code's own data directory, read as Claude Code reads it |
-| `--claude-dir`, `--antigravity-dir` | Read a tool's data from another directory |
+| `--claude-dir`, `--antigravity-dir`, `--cursor-dir` | Read a tool's data from another directory (`--cursor-dir` is the CLI directory, `~/.cursor`) |
+| `--cursor-app-dir` | Cursor's editor data directory, the one that holds `User/` |
 
 `aism --help` lists every command and option in the language you chose.
 
@@ -190,11 +197,11 @@ aism config unset language
 - aism reads your sessions and never changes them. It also refuses to write into a tool's data directory, even with `--force`, whether or not that tool is the one you are reading.
 - Everything stays on your machine. aism makes no network connections.
 - JSON exports contain tool inputs and results in full, and these can include secrets. Store them with care. Use `--tool-detail omit` to leave tool content out of a Markdown export.
+- Cursor keeps its databases open while it runs. When a database has recent writes that are not yet merged, aism copies it into a temporary directory that only you can read, reads the copy, and deletes it afterwards. The copy can be as large as the database.
 - The search index holds a copy of your user and assistant messages. It is created readable by you only (mode 0600 in a 0700 directory on Unix). Delete it with `aism index --clear`.
 
 ## Roadmap
 
-- Cursor support.
 - Import into other tools, and backup and restore.
 - A desktop app for Windows and macOS first.
 

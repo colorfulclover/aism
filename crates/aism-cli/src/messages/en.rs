@@ -118,13 +118,15 @@ Commands:
   config unset language        Remove the saved language
 
 <ID> is a session id or any unique prefix of it. Write claude:<ID> or
-antigravity:<ID> to name the tool when the same id exists in several tools.
+antigravity:<ID> or cursor:<ID> to name the tool when the same id exists in several tools.
 
 Options for every command:
   --lang <ja|en>      Language of this run
-  --source <NAME>     Only one tool: claude or antigravity (default: all)
+  --source <NAME>     Only one tool: claude, antigravity or cursor (default: all)
   --claude-dir <PATH> Claude Code projects directory
   --antigravity-dir <PATH>  Antigravity CLI data directory
+  --cursor-dir <PATH> Cursor CLI directory (~/.cursor)
+  --cursor-app-dir <PATH>  Cursor application data directory (the one that holds User/)
   -q, --quiet         Do not show warnings
   -v, --verbose       Show all warnings (default: the first 5)
   -h, --help          Show this help

@@ -16,12 +16,18 @@ pub struct Cli {
     /// Language of this run (`ja` or `en`).
     #[arg(long, global = true, value_name = "LANG")]
     pub lang: Option<String>,
-    /// Only this tool (`claude` or `antigravity`).
+    /// Only this tool (`claude`, `antigravity` or `cursor`).
     #[arg(long, global = true, value_name = "NAME")]
     pub source: Option<String>,
     /// The Antigravity CLI data directory.
     #[arg(long = "antigravity-dir", global = true, value_name = "PATH")]
     pub antigravity_dir: Option<PathBuf>,
+    /// The Cursor CLI directory (`~/.cursor`).
+    #[arg(long = "cursor-dir", global = true, value_name = "PATH")]
+    pub cursor_dir: Option<PathBuf>,
+    /// The Cursor application data directory (the one that holds `User/`).
+    #[arg(long = "cursor-app-dir", global = true, value_name = "PATH")]
+    pub cursor_app_dir: Option<PathBuf>,
     /// The Claude Code `projects` directory.
     #[arg(long = "claude-dir", global = true, value_name = "PATH")]
     pub claude_dir: Option<PathBuf>,

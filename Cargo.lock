@@ -11,7 +11,9 @@ dependencies = [
  "aism-index",
  "aism-source-antigravity",
  "aism-source-claude",
+ "aism-source-cursor",
  "clap",
+ "rusqlite",
  "serde",
  "serde_json",
 ]
@@ -52,6 +54,15 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "aism-source-cursor"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "aism-core",
+ "rusqlite",
  "serde_json",
 ]
 

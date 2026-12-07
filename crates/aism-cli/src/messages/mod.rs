@@ -141,7 +141,7 @@ mod tests {
             Msg::UsageInvalidLang(s("xx")),
             Msg::UsageUnknownSource {
                 value: s("zzz"),
-                valid: s("claude, antigravity"),
+                valid: s("claude, antigravity, cursor"),
             },
             Msg::UsageGeneric(s("detail")),
             Msg::UsageHint,

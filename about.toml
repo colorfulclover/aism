@@ -1,0 +1,17 @@
+# cargo-about: generates THIRD-PARTY-LICENSES.md for the release archives.
+#   cargo about generate about.hbs > THIRD-PARTY-LICENSES.md
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Zlib",
+    "Unlicense",
+    "Unicode-3.0",
+]
+ignore-dev-dependencies = true
+ignore-build-dependencies = true
+targets = [
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]

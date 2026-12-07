@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "aism-cli"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "aism-export",
@@ -18,11 +18,11 @@ dependencies = [
 
 [[package]]
 name = "aism-core"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 
 [[package]]
 name = "aism-export"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "serde",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "aism-index"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "rusqlite",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "aism-source-antigravity"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "serde",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "aism-source-claude"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "aism-core",
  "serde",

@@ -55,6 +55,38 @@ Importing sessions into another tool, and restoring from a backup, are planned t
 
 ## Installation
 
+### Prebuilt binaries
+
+aism is in alpha, so releases are marked as pre-releases. Each release on the [Releases page](https://github.com/colorfulclover/aism/releases) has an archive per platform. You need nothing else installed.
+
+| Platform | Archive suffix |
+|---|---|
+| Linux x86_64 (any distribution) | `x86_64-unknown-linux-musl` |
+| Linux aarch64 (any distribution) | `aarch64-unknown-linux-musl` |
+| macOS, Apple Silicon | `aarch64-apple-darwin` |
+| macOS, Intel | `x86_64-apple-darwin` |
+
+```sh
+version=0.1.0-alpha.1
+target=x86_64-unknown-linux-musl     # pick your platform from the table
+base=https://github.com/colorfulclover/aism/releases/download/v$version
+curl -LO "$base/aism-$version-$target.tar.gz"
+curl -LO "$base/SHA256SUMS"
+
+grep "aism-$version-$target.tar.gz" SHA256SUMS | sha256sum --check   # on macOS: shasum -a 256 --check
+tar -xzf "aism-$version-$target.tar.gz"
+install -m 755 "aism-$version-$target/aism" ~/.local/bin/aism        # any directory on your PATH
+aism --version
+```
+
+To confirm that an archive was built by this repository's release workflow, run `gh attestation verify aism-*.tar.gz --repo colorfulclover/aism`.
+
+On macOS the binaries are not signed yet. If macOS refuses to open `aism` ("cannot be opened because the developer cannot be verified"), remove the download flag once with `xattr -d com.apple.quarantine ~/.local/bin/aism`.
+
+There is no Windows build. WSL should work with the Linux archive, but this has not been checked yet and is planned for the beta.
+
+### From source
+
 You need Rust 1.88 or newer and a C compiler (the search index builds SQLite from source).
 
 ```sh

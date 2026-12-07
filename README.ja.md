@@ -55,6 +55,38 @@ aism は開発初期の段階です。コマンドラインは今も使えます
 
 ## インストール
 
+### ビルド済みのバイナリ
+
+aism は開発初期の段階なので、リリースは pre-release として公開します。[Releases のページ](https://github.com/colorfulclover/aism/releases)の各リリースに、プラットフォームごとのアーカイブがあります。ほかに何も入れる必要はありません。
+
+| プラットフォーム | アーカイブ名の末尾 |
+|---|---|
+| Linux x86_64 (どのディストリビューションでも可) | `x86_64-unknown-linux-musl` |
+| Linux aarch64 (どのディストリビューションでも可) | `aarch64-unknown-linux-musl` |
+| macOS (Apple Silicon) | `aarch64-apple-darwin` |
+| macOS (Intel) | `x86_64-apple-darwin` |
+
+```sh
+version=0.1.0-alpha.1
+target=x86_64-unknown-linux-musl     # 表から自分のプラットフォームを選ぶ
+base=https://github.com/colorfulclover/aism/releases/download/v$version
+curl -LO "$base/aism-$version-$target.tar.gz"
+curl -LO "$base/SHA256SUMS"
+
+grep "aism-$version-$target.tar.gz" SHA256SUMS | sha256sum --check   # macOS では shasum -a 256 --check
+tar -xzf "aism-$version-$target.tar.gz"
+install -m 755 "aism-$version-$target/aism" ~/.local/bin/aism        # PATH の通ったディレクトリならどこでも可
+aism --version
+```
+
+アーカイブがこのリポジトリのリリースの workflow で作られたことを確かめるには、`gh attestation verify aism-*.tar.gz --repo colorfulclover/aism` を実行します。
+
+macOS のバイナリには、まだ署名がありません。macOS が `aism` を開くことを拒否したとき (「開発元を検証できないため開けません」)は、`xattr -d com.apple.quarantine ~/.local/bin/aism` で、ダウンロードの印を 1 回だけ外します。
+
+Windows 向けのビルドはありません。WSL では Linux 向けのアーカイブが使える見込みですが、まだ確認しておらず、ベータで確認する予定です。
+
+### ソースからビルド
+
 Rust 1.88 以上と、C コンパイラが必要です (検索の索引のために、SQLite をソースからビルドします)。
 
 ```sh

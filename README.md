@@ -73,7 +73,7 @@ aism is in alpha, so releases are marked as pre-releases. Each release on the [R
 | macOS, Intel | `x86_64-apple-darwin` |
 
 ```sh
-version=0.1.0-alpha.1
+version=0.1.0-alpha.2
 target=x86_64-unknown-linux-musl     # pick your platform from the table
 base=https://github.com/colorfulclover/aism/releases/download/v$version
 curl -LO "$base/aism-$version-$target.tar.gz"

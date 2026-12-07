@@ -22,7 +22,7 @@ impl MarkdownExporter {
         MarkdownExporter { options }
     }
 
-    fn render(&self, session: &Session) -> String {
+    pub(crate) fn render(&self, session: &Session) -> String {
         let l = self.options.language.labels();
         let branches = self.options.branches.unwrap_or(BranchSelection::Active);
         let thinking = self.options.include_thinking.unwrap_or(false);

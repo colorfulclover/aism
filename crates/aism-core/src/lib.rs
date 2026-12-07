@@ -1,12 +1,14 @@
 //! Core domain model and traits for aism (AI Session Manager).
 //!
 //! This crate knows nothing about concrete tools (Claude, Cursor, ...).
-//! Tool adapters implement [`SessionSource`]; output formats implement [`Exporter`].
+//! Tool adapters implement [`SessionSource`] and [`SessionSink`]; output formats
+//! implement [`Exporter`].
 
 mod collected;
 mod error;
 mod export;
 mod model;
+mod sink;
 mod source;
 mod time;
 
@@ -14,6 +16,7 @@ pub use collected::{Collected, Warning, WarningCode};
 pub use error::{Error, Result};
 pub use export::Exporter;
 pub use model::{Block, Branch, Message, Role, Session, SessionId, SessionSummary};
+pub use sink::{RenderOptions, Rendered, RenderedFile, SessionSink};
 pub use source::SessionSource;
 pub use time::Timestamp;
 

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use aism_cli::{Env, run};
+use aism_cli::{Env, Terminal, run, run_with_input};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -65,5 +65,64 @@ pub fn aism(args: &[&str], vars: &[(&str, &str)]) -> Out {
         code,
         stdout: String::from_utf8(out).unwrap(),
         stderr: String::from_utf8(err).unwrap(),
+    }
+}
+
+/// Like [`aism`], answering questions from `input`. `interactive` says whether
+/// the input stands for a person at a terminal.
+pub fn aism_with_input(
+    args: &[&str],
+    vars: &[(&str, &str)],
+    input: &str,
+    interactive: bool,
+) -> Out {
+    let mut argv = vec!["aism".to_string()];
+    argv.extend(args.iter().map(|a| a.to_string()));
+    let env = Env::from_pairs(vars.iter().map(|(k, v)| (k.to_string(), v.to_string())));
+    let mut reader = std::io::Cursor::new(input.as_bytes().to_vec());
+    let mut term = Terminal {
+        input: &mut reader,
+        interactive,
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = run_with_input(&argv, &env, &mut term, &mut out, &mut err);
+    Out {
+        code,
+        stdout: String::from_utf8(out).unwrap(),
+        stderr: String::from_utf8(err).unwrap(),
+    }
+}
+
+/// All files under `dir` as `/`-separated relative paths, sorted.
+pub fn tree(dir: &Path) -> Vec<String> {
+    fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for e in rd {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                let rel = p.strip_prefix(base).unwrap();
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// Copies a directory tree.
+pub fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &dest);
+        } else {
+            fs::copy(e.path(), dest).unwrap();
+        }
     }
 }

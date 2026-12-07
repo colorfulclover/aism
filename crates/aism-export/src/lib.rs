@@ -1,16 +1,20 @@
-//! Markdown and JSON exporters for aism sessions.
+//! Markdown, JSON and hand-over exporters for aism sessions, and a reader for the JSON.
 //!
 //! Each exporter implements [`aism_core::Exporter`] and keeps its own settings
 //! ([`ExportOptions`]). Defaults differ by format (ADR-0007): Markdown is meant for
 //! reading, JSON for backup and hand-over.
 
+mod handoff;
 mod json;
+mod json_read;
 mod labels;
 mod markdown;
 mod select;
 mod text;
 
+pub use handoff::HandoffExporter;
 pub use json::JsonExporter;
+pub use json_read::read_json;
 pub use labels::Language;
 pub use markdown::MarkdownExporter;
 

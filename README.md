@@ -22,6 +22,7 @@
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#search">Search</a> ·
+  <a href="#import-backup-and-restore">Import and backup</a> ·
   <a href="#language-and-configuration">Configuration</a> ·
   <a href="#privacy-and-safety">Privacy</a> ·
   <a href="#roadmap">Roadmap</a>
@@ -29,9 +30,9 @@
 
 ## Overview
 
-aism (AI Session Manager) reads the conversation history that AI coding tools store on your computer. It puts the sessions of several tools into one list, prints any of them as Markdown or JSON, and finds text across all of them, including Japanese text.
+aism (AI Session Manager) reads the conversation history that AI coding tools store on your computer. It puts the sessions of several tools into one list, prints any of them as Markdown or JSON, and finds text across all of them, including Japanese text. It can also import a session into Claude Code and back up and restore Claude Code sessions.
 
-Nothing leaves your machine. aism has no network code, and it never modifies the sessions it reads.
+Nothing leaves your machine. aism has no network code. It never modifies the sessions it reads; the only writes are the ones you ask for with `import` and `restore`.
 
 aism is in early development. The command line works today. A desktop app is planned.
 
@@ -41,6 +42,9 @@ aism is in early development. The command line works today. A desktop app is pla
 - Markdown export for reading and JSON export for backups and hand-over.
 - Full-text search across all sessions, with substring matching that also works for Japanese.
 - Abandoned branches, thinking blocks, and tool output can each be shown or hidden when you export.
+- Import a session from any supported tool into Claude Code, with a confirmation first and a backup before anything is replaced.
+- Back up Claude Code sessions as exact file copies and restore them later.
+- A hand-over text you can paste into another AI tool's chat.
 - Output, warnings, and help in English or Japanese.
 
 ## Supported tools
@@ -57,7 +61,7 @@ A few things to know about Cursor:
 - If Cursor keeps its data somewhere else, or you run aism in WSL while Cursor runs on Windows, point aism at it with `--cursor-app-dir` (for example `/mnt/c/Users/<you>/AppData/Roaming/Cursor`). aism does not look for the Windows folders from inside WSL on its own.
 - Editor conversations stored in Cursor's newer format are not read yet.
 
-Importing sessions into another tool, and restoring from a backup, are planned too.
+Importing is supported into Claude Code only. Cursor and Antigravity are read-only.
 
 ## Installation
 
@@ -171,6 +175,44 @@ claude       11111111  2026-01-01 00:00  user  Hello fixture
 
 Search uses an index. `aism search` brings the index up to date first, reading only the sessions that changed (`--no-update` skips this). `aism index` does the same update without searching, `aism index --rebuild` starts over, and `aism index --clear` deletes the index. The index can always be rebuilt from your sessions.
 
+## Import, backup, and restore
+
+### Import into Claude Code
+
+```sh
+aism import <ID>                       # a session from any supported tool
+aism export <ID> --format json -o s.json   # on one machine ...
+aism import --from-json s.json         # ... and on another
+```
+
+`import` writes the session as a new Claude Code session, in the project folder for its working directory (`--cwd` sets a different one, and is required when the session has none). Before it writes, it shows what it will create and asks for confirmation. Use `--yes` to skip the question, and `--dry-run` to see the plan without writing.
+
+- It never overwrites a file. Importing the same session twice stops with "already imported". `--new-id` imports it again as a separate session. `--force` replaces the earlier import, after backing up the existing file.
+- Only the branch you see is imported. Thinking blocks and system messages are not written, and aism says so.
+- On success, standard output holds the new session ID.
+- Claude Code does not document its storage format. On Claude Code 2.1.318, an imported session appears in `/resume` with its title, and a resumed session shows the imported history, including tool calls and their results, and continues from it. Other versions have not been checked, and a newer one may not accept the format. If an import does not show up or does not resume, please open an issue.
+
+### Backup and restore
+
+```sh
+aism backup create <ID>      # copy a Claude Code session's files exactly
+aism backup list             # newest first
+aism backup verify <BACKUP>  # check the copies against their hashes
+aism restore <BACKUP>        # put the files back
+```
+
+A backup is a byte-for-byte copy of the session's files (the transcript, its title, and sub-agent records), plus a manifest with a SHA-256 for each file. `restore` checks every copy first and writes nothing if one is damaged. A file that already has the backed-up content is left alone. A file whose content differs stops the restore unless you pass `--force`, which backs up its current state first. `--dry-run` shows the plan, and `--yes` skips the question.
+
+Backups live in `backups/` under `AISM_DATA_DIR` (default `~/.local/share/aism`). They hold whole conversations, so only you can read them. aism never deletes them. Backup and restore work for Claude Code sessions only.
+
+### Hand over to another tool
+
+```sh
+aism export <ID> --format handoff --max-chars 20000 | pbcopy
+```
+
+`handoff` is the Markdown record of the conversation behind a short instruction, ready to paste into another AI tool's chat. `--max-chars` leaves out the earliest messages to fit, and says how many. aism does not summarize, because that would need a model.
+
 ## Language and configuration
 
 aism picks its language from the first of these that is set: `--lang ja|en`, the `AISM_LANG` variable, a saved setting, your system locale, then English.
@@ -185,7 +227,7 @@ aism config unset language
 |---|---|
 | `AISM_LANG` | Language for this run (`ja` or `en`) |
 | `AISM_CONFIG_DIR` | Where the settings file `config.json` lives (default `~/.config/aism`) |
-| `AISM_DATA_DIR` | Where the search index lives (default `~/.local/share/aism`) |
+| `AISM_DATA_DIR` | Where the search index, backups, and import records live (default `~/.local/share/aism`) |
 | `CLAUDE_CONFIG_DIR` | Claude Code's own data directory, read as Claude Code reads it |
 | `--claude-dir`, `--antigravity-dir`, `--cursor-dir` | Read a tool's data from another directory (`--cursor-dir` is the CLI directory, `~/.cursor`) |
 | `--cursor-app-dir` | Cursor's editor data directory, the one that holds `User/` |
@@ -194,7 +236,7 @@ aism config unset language
 
 ## Privacy and safety
 
-- aism reads your sessions and never changes them. It also refuses to write into a tool's data directory, even with `--force`, whether or not that tool is the one you are reading.
+- aism reads your sessions and never changes them. `export` refuses to write into a tool's data directory, even with `--force`. Only `import` and `restore` write into Claude Code's directory. They never overwrite a file silently, they back up what they replace, and they write all files or none.
 - Everything stays on your machine. aism makes no network connections.
 - JSON exports contain tool inputs and results in full, and these can include secrets. Store them with care. Use `--tool-detail omit` to leave tool content out of a Markdown export.
 - Cursor keeps its databases open while it runs. When a database has recent writes that are not yet merged, aism copies it into a temporary directory that only you can read, reads the copy, and deletes it afterwards. The copy can be as large as the database.
@@ -202,7 +244,7 @@ aism config unset language
 
 ## Roadmap
 
-- Import into other tools, and backup and restore.
+- Import into other tools (Cursor and Antigravity), and backup and restore for them.
 - A desktop app for Windows and macOS first.
 
 ## Development

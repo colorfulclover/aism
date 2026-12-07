@@ -41,6 +41,12 @@ pub enum WarningCode {
     /// the original was opened without the log and recent rows may be missing.
     /// Args: store (`cli` or `gui`).
     SnapshotFallback,
+    /// Part of a session was not written when importing. Args: what
+    /// (`system-message`, `thinking`, `empty-message`).
+    NotImported,
+    /// A message had no timestamp when importing, so a neighbour's was used.
+    /// Args: message number (from 1).
+    TimestampFilled,
 }
 
 /// A non-fatal problem found while reading, such as a broken line.

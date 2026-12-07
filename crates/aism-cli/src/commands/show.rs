@@ -23,6 +23,7 @@ pub fn run(
         content,
         output: None,
         force: false,
+        max_chars: None,
         lang,
     };
     export::run(selection, &req, out, rep)

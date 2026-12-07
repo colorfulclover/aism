@@ -9,6 +9,7 @@ mod messages;
 mod output;
 mod sources;
 mod table;
+mod terminal;
 
 use aism_export::Language;
 use clap::Parser;
@@ -18,13 +19,33 @@ use args::{Cli, Command};
 pub use env::Env;
 use messages::Msg;
 use output::Reporter;
+pub use terminal::Terminal;
 
 pub const EXIT_OK: u8 = 0;
 pub const EXIT_ERROR: u8 = 1;
 pub const EXIT_USAGE: u8 = 2;
 
 /// Runs `aism` with `args` (including the program name) and returns the exit code.
+///
+/// There is no one to ask, so commands that need a confirmation need `--yes`.
 pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let mut input = io::empty();
+    let mut term = Terminal {
+        input: &mut input,
+        interactive: false,
+    };
+    run_with_input(args, env, &mut term, out, err)
+}
+
+/// Like [`run`], with an input to answer questions from. `term.interactive`
+/// says whether a person is typing the answers.
+pub fn run_with_input(
+    args: &[String],
+    env: &Env,
+    term: &mut Terminal<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
     let (config, config_warnings) = config::load(env);
 
     let parsed = Cli::try_parse_from(args);
@@ -130,18 +151,62 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
             format,
             output,
             force,
+            max_chars,
             content,
-        } => with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
-            let req = commands::export::Request {
-                id: &id,
-                format,
-                content: &content,
-                output: output.as_deref(),
+        } => {
+            if max_chars.is_some() && format != args::ExportFormat::Handoff {
+                rep.usage(Msg::UsageConflict("--max-chars / --format".into()));
+                return EXIT_USAGE;
+            }
+            with_sources(env, &dirs, selected.as_deref(), &mut rep, |s, rep| {
+                let req = commands::export::Request {
+                    id: &id,
+                    format,
+                    content: &content,
+                    output: output.as_deref(),
+                    force,
+                    max_chars,
+                    lang,
+                };
+                commands::export::run(s, &req, out, rep)
+            })
+        }
+        Command::Import {
+            id,
+            from_json,
+            to: _,
+            cwd,
+            new_id,
+            force,
+            yes,
+            dry_run,
+        } => {
+            let req = commands::import::Request {
+                id: id.as_deref(),
+                from_json: from_json.as_deref(),
+                cwd: cwd.as_deref(),
+                new_id,
                 force,
-                lang,
+                yes,
+                dry_run,
             };
-            commands::export::run(s, &req, out, rep)
-        }),
+            commands::import::run(env, &dirs, selected.as_deref(), &req, term, out, &mut rep)
+        }
+        Command::Backup { action } => commands::backup::run(&action, env, &dirs, out, &mut rep),
+        Command::Restore {
+            backup,
+            force,
+            yes,
+            dry_run,
+        } => {
+            let req = commands::restore::Request {
+                backup: &backup,
+                force,
+                yes,
+                dry_run,
+            };
+            commands::restore::run(env, &dirs, &req, term, &mut rep)
+        }
     }
 }
 

@@ -94,12 +94,10 @@ jobs:
           tool: cargo-about
       - name: Build
         # Remap the build machine's paths, which Rust embeds for panic messages.
-        env:
-          RUSTFLAGS: >-
-            --remap-path-prefix=${{ github.workspace }}=/aism
-            --remap-path-prefix=${{ runner.temp }}/../.cargo=/cargo
-            --remap-path-prefix=${{ runner.temp }}/../.rustup=/rustup
-        run: cargo build --release --locked -p aism-cli --target "$TARGET"
+        # The smoke test fails if the home directory is still in the binary.
+        run: |
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=/aism --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
+          cargo build --release --locked -p aism-cli --target "$TARGET"
       - name: Generate the third-party license list
         run: cargo about generate about.hbs > "$RUNNER_TEMP/THIRD-PARTY-LICENSES.md"
       - name: Package

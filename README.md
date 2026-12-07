@@ -67,7 +67,7 @@ Importing is supported into Claude Code only. Cursor and Antigravity are read-on
 
 ### Prebuilt binaries
 
-aism is in alpha, so releases are marked as pre-releases. Each release on the [Releases page](https://github.com/colorfulclover/aism/releases) has an archive per platform. You need nothing else installed.
+aism has not reached v0.1.0 yet, so its releases are marked as pre-releases. Each release on the [Releases page](https://github.com/colorfulclover/aism/releases) has an archive per platform. You need nothing else installed.
 
 | Platform | Archive suffix |
 |---|---|
@@ -77,7 +77,7 @@ aism is in alpha, so releases are marked as pre-releases. Each release on the [R
 | macOS, Intel | `x86_64-apple-darwin` |
 
 ```sh
-version=0.1.0-alpha.2
+version=0.1.0-rc.1
 target=x86_64-unknown-linux-musl     # pick your platform from the table
 base=https://github.com/colorfulclover/aism/releases/download/v$version
 curl -LO "$base/aism-$version-$target.tar.gz"

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/aism-core", "crates/aism-cli", "crates/aism-source-claude", "crates/aism-source-antigravity", "crates/aism-source-cursor", "crates/aism-export", "crates/aism-index", "crates/aism-backup"]
 
 [workspace.package]
-version = "0.1.0-alpha.2"
+version = "0.1.0-rc.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/colorfulclover/aism"

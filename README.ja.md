@@ -73,7 +73,7 @@ aism は開発初期の段階なので、リリースは pre-release として�
 | macOS (Intel) | `x86_64-apple-darwin` |
 
 ```sh
-version=0.1.0-alpha.1
+version=0.1.0-alpha.2
 target=x86_64-unknown-linux-musl     # 表から自分のプラットフォームを選ぶ
 base=https://github.com/colorfulclover/aism/releases/download/v$version
 curl -LO "$base/aism-$version-$target.tar.gz"

@@ -190,7 +190,7 @@ aism import --from-json s.json         # ... and on another
 - It never overwrites a file. Importing the same session twice stops with "already imported". `--new-id` imports it again as a separate session. `--force` replaces the earlier import, after backing up the existing file.
 - Only the branch you see is imported. Thinking blocks and system messages are not written, and aism says so.
 - On success, standard output holds the new session ID.
-- Claude Code does not document its storage format. aism writes the fields that real session files contain, but it has not yet been confirmed that Claude Code lists and resumes an imported session. This line will name the Claude Code version that was checked once it has been. If an import does not show up or does not resume, please open an issue.
+- Claude Code does not document its storage format. On Claude Code 2.1.318, an imported session appears in `/resume` with its title, and a resumed session carries the imported history, including tool calls and their results. Other versions have not been checked, and a newer one may not accept the format. If an import does not show up or does not resume, please open an issue.
 
 ### Backup and restore
 

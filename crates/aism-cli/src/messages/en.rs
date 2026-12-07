@@ -256,7 +256,7 @@ Options for import:
   -y, --yes                 Do not ask for confirmation before writing
   --dry-run                 Write nothing; show where files would go
   The active branch is imported; thinking and system messages are not written.
-  Claude Code's own storage format is not documented; resuming an imported session is not yet confirmed (see the README).
+  Claude Code does not document its storage format; imports were checked on Claude Code 2.1.318 only (see the README).
 
 Options for backup list:
   --format <table|json>     Output format (default: table)

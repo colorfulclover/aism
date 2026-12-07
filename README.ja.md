@@ -67,7 +67,7 @@ Cursor については、次の点に注意してください。
 
 ### ビルド済みのバイナリ
 
-aism は開発初期の段階なので、リリースは pre-release として公開します。[Releases のページ](https://github.com/colorfulclover/aism/releases)の各リリースに、プラットフォームごとのアーカイブがあります。ほかに何も入れる必要はありません。
+aism はまだ v0.1.0 に達していないので、リリースは pre-release として公開します。[Releases のページ](https://github.com/colorfulclover/aism/releases)の各リリースに、プラットフォームごとのアーカイブがあります。ほかに何も入れる必要はありません。
 
 | プラットフォーム | アーカイブ名の末尾 |
 |---|---|
@@ -77,7 +77,7 @@ aism は開発初期の段階なので、リリースは pre-release として�
 | macOS (Intel) | `x86_64-apple-darwin` |
 
 ```sh
-version=0.1.0-alpha.2
+version=0.1.0-rc.1
 target=x86_64-unknown-linux-musl     # 表から自分のプラットフォームを選ぶ
 base=https://github.com/colorfulclover/aism/releases/download/v$version
 curl -LO "$base/aism-$version-$target.tar.gz"

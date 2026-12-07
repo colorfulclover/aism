@@ -28,6 +28,8 @@ pub enum WarningCode {
     DirectoryUnreadable,
     /// One session could not be read. Args: detail.
     SessionUnreadable,
+    /// A step of an unknown source or type was skipped. Args: source, type.
+    UnknownStepKind,
     /// The same session id exists in several places. Args: id, path used.
     DuplicateSessionId,
     /// `CLAUDE_CONFIG_DIR` was unusable and the default was used. Args: path.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/aism-core", "crates/aism-cli", "crates/aism-source-claude", "crates/aism-export"]
+members = ["crates/aism-core", "crates/aism-cli", "crates/aism-source-claude", "crates/aism-source-antigravity", "crates/aism-export"]
 
 [workspace.package]
 version = "0.1.0"

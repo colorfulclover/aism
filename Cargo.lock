@@ -28,6 +28,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aism-source-antigravity"
+version = "0.1.0"
+dependencies = [
+ "aism-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "aism-source-claude"
 version = "0.1.0"
 dependencies = [

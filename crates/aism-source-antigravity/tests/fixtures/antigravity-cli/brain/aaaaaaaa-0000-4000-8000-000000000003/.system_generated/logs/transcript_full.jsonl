@@ -1,0 +1,2 @@
+{"step_index":0,"source":"SYSTEM","type":"SYSTEM_MESSAGE","status":"DONE","created_at":"2026-02-03T00:00:00Z","content":"You are a subagent"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-02-03T00:00:01Z","model":"model-x","input_tokens":10,"cache_read_tokens":0,"output_tokens":5,"content":"Subagent answer"}

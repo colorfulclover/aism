@@ -1,0 +1,25 @@
+{
+ "conversations": {
+  "aaaaaaaa-0000-4000-8000-000000000001": {
+   "is_internal": false,
+   "last_modified_time": "2026-02-01 00:00:04.000000000+00:00",
+   "summary": {
+    "Title": "Fixture Title",
+    "NumSteps": 99,
+    "WorkspaceURIs": [
+     "file:///work/my%20app"
+    ]
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000002": {
+   "is_internal": false,
+   "summary": {
+    "Title": "",
+    "WorkspaceURIs": []
+   }
+  },
+  "aaaaaaaa-0000-4000-8000-000000000003": {
+   "is_internal": true
+  }
+ }
+}

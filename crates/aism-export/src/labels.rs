@@ -49,6 +49,8 @@ pub(crate) struct Labels {
     pub error: &'static str,
     pub abandoned_branch: &'static str,
     pub more_characters: fn(usize) -> String,
+    pub handoff_intro: &'static str,
+    pub handoff_omitted: fn(usize, usize) -> String,
 }
 
 impl Labels {
@@ -79,6 +81,10 @@ static EN: Labels = Labels {
     error: "error",
     abandoned_branch: "abandoned branch",
     more_characters: |n| format!("… ({n} more characters)"),
+    handoff_intro: "The following is the record of a conversation held in another AI tool. Read it, then continue the work from where it stopped.",
+    handoff_omitted: |n, max| {
+        format!("The earliest {n} messages are left out to keep this within {max} characters.")
+    },
 };
 
 static JA: Labels = Labels {
@@ -98,6 +104,10 @@ static JA: Labels = Labels {
     error: "エラー",
     abandoned_branch: "破棄された枝",
     more_characters: |n| format!("… (残り {n} 文字)"),
+    handoff_intro: "以下は、別の AI ツールで行った会話の記録です。内容を読み、止まったところから作業を続けてください。",
+    handoff_omitted: |n, max| {
+        format!("長さの上限 {max} 文字に収めるため、古い発言 {n} 件を省きました。")
+    },
 };
 
 #[cfg(test)]
@@ -124,10 +134,13 @@ mod tests {
                 l.tool_result,
                 l.error,
                 l.abandoned_branch,
+                l.handoff_intro,
             ] {
                 assert!(!text.trim().is_empty(), "{language:?}");
             }
             assert!((l.more_characters)(7).contains('7'), "{language:?}");
+            let note = (l.handoff_omitted)(3, 900);
+            assert!(note.contains('3') && note.contains("900"), "{language:?}");
         }
     }
 }

@@ -65,9 +65,9 @@ jobs:
             os: ubuntu-24.04-arm
             musl: true
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-latest
             run-prefix: "arch -x86_64"
     env:
       VERSION: ${{ needs.verify.outputs.version }}

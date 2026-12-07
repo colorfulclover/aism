@@ -2,12 +2,14 @@
 //!
 //! Reads `~/.claude/projects/*/<id>.jsonl` and exposes it as an
 //! [`aism_core::SessionSource`]. Files are only ever opened for reading.
+//! [`ClaudeSink`] renders a session in the same format (without writing it).
 
 mod assemble;
 mod branch;
 mod discovery;
 mod raw;
 mod reader;
+mod render;
 mod summary;
 
 use std::cmp::Reverse;
@@ -21,6 +23,8 @@ use aism_core::{
     Collected, Error, Result, Session, SessionId, SessionSource, SessionSummary, Warning,
     WarningCode,
 };
+
+pub use render::ClaudeSink;
 
 /// Reads Claude Code sessions from a `projects` directory.
 #[derive(Debug, Clone)]

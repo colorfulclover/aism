@@ -6,8 +6,8 @@ use crate::{Collected, Result, Session, SessionId};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RenderOptions {
-    /// The working directory to record for the imported session. Used when
-    /// the session has none of its own.
+    /// The working directory to record for the imported session. When set,
+    /// it overrides the session's own.
     pub cwd: Option<String>,
     /// Build a fresh session id instead of the one derived from the input.
     pub new_id: bool,

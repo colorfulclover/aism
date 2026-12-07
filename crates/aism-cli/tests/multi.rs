@@ -103,10 +103,11 @@ fn json_lists_carry_the_source() {
 
 #[test]
 fn unknown_source_is_a_usage_error_naming_the_valid_ones() {
-    let o = both(&["--source", "cursor", "list"]);
+    let o = both(&["--source", "zzz", "list"]);
     assert_eq!(o.code, 2);
     assert!(
-        o.stderr.contains("cursor")
+        o.stderr.contains("zzz")
+            && o.stderr.contains("cursor")
             && o.stderr.contains("claude")
             && o.stderr.contains("antigravity"),
         "{}",
@@ -420,8 +421,11 @@ fn help_describes_the_new_options_in_both_languages() {
         for token in [
             "--source",
             "--antigravity-dir",
+            "--cursor-dir",
+            "--cursor-app-dir",
             "claude",
             "antigravity",
+            "cursor",
             "claude:",
         ] {
             assert!(help.contains(token), "{lang}: help lacks {token}");

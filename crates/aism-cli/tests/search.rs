@@ -153,7 +153,7 @@ fn source_and_limit_options() {
     assert_eq!(rows(&one).len(), 1);
     let zero = e.run(&["-q", "search", "fixture", "--limit", "0"]);
     assert_eq!(rows(&zero).len(), 0);
-    let bad = e.run(&["search", "fixture", "--source", "cursor"]);
+    let bad = e.run(&["search", "fixture", "--source", "zzz"]);
     assert_eq!(bad.code, 2);
 }
 

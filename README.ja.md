@@ -49,7 +49,13 @@ aism は開発初期の段階です。コマンドラインは今も使えます
 |---|---|---|
 | Claude Code | 対応済み | `~/.claude/projects` (`$CLAUDE_CONFIG_DIR/projects` も可) |
 | Antigravity CLI | 対応済み | `~/.gemini/antigravity-cli` |
-| Cursor | 計画中 | |
+| Cursor (エディタと CLI) | 対応済み | CLI: `~/.cursor/chats`。エディタ: `~/Library/Application Support/Cursor` (macOS)、`~/.config/Cursor` (Linux)、`%APPDATA%\Cursor` (Windows) |
+
+Cursor については、次の点に注意してください。
+
+- 実機で確かめたのは macOS の場所だけです。Linux と Windows の場所は公開されている報告によるもので、確認できていません。
+- Cursor がデータを別の場所に置いている場合や、Windows で Cursor を動かし WSL で aism を実行する場合は、`--cursor-app-dir` で場所を指定してください (例: `/mnt/c/Users/<名前>/AppData/Roaming/Cursor`)。aism は WSL の中から Windows 側のフォルダを自分で探しません。
+- Cursor の新しい形式で保存されたエディタの会話は、まだ読めません。
 
 別のツールへのインポートと、バックアップからの復元も計画しています。
 
@@ -112,7 +118,7 @@ claude       11111111  2026-01-07 00:00     3  Question
 claude       11111111  2026-01-06 00:00     1  Title from prompt
 ```
 
-ID の列には先頭の 8 文字を出します。サンプルのセッションは先頭が同じですが、実際の ID ではそうなりません。`--source claude` や `--source antigravity` で 1 つのツールに絞れます。スクリプトで使うときは `--format json` を付けます。
+ID の列には先頭の 8 文字を出します。サンプルのセッションは先頭が同じですが、実際の ID ではそうなりません。`--source claude`、`--source antigravity`、`--source cursor` で 1 つのツールに絞れます。スクリプトで使うときは `--format json` を付けます。
 
 セッションを Markdown で表示します (ここでは出力を短くしています)。ID は1 件に決まる先頭の部分だけで指定できます。複数のツールに同じ ID があるときは、`ツール名:ID` の形でツールを選びます。
 
@@ -181,7 +187,8 @@ aism config unset language
 | `AISM_CONFIG_DIR` | 設定ファイル `config.json` の場所 (既定は `~/.config/aism`) |
 | `AISM_DATA_DIR` | 検索の索引の場所 (既定は `~/.local/share/aism`) |
 | `CLAUDE_CONFIG_DIR` | Claude Code のデータの場所。Claude Code と同じように読む |
-| `--claude-dir`、`--antigravity-dir` | ツールのデータを別のディレクトリから読む |
+| `--claude-dir`、`--antigravity-dir`、`--cursor-dir` | ツールのデータを別のディレクトリから読む (`--cursor-dir` は CLI のディレクトリ `~/.cursor`) |
+| `--cursor-app-dir` | Cursor のエディタのデータのディレクトリ (`User/` を持つもの) |
 
 `aism --help` で、すべてのコマンドとオプションを、選んだ言語で確認できます。
 
@@ -190,11 +197,11 @@ aism config unset language
 - aism はセッションを読むだけで、書き換えません。ツールのデータのディレクトリの中には、`--force` を付けても書き込みません。読んでいるツールでなくても同じです。
 - データは PC の中に留まります。aism は通信しません。
 - JSON の出力には、ツールの入力と結果が全文で入ります。秘密情報が含まれる場合があるので、保存先に注意してください。Markdown では `--tool-detail omit` で、ツールの内容を出さずに書き出せます。
+- Cursor は動作中にデータベースを開いたままにします。まだ統合されていない書き込みがあるデータベースは、aism があなただけが読める一時ディレクトリへ複製して読み、読み終えたら削除します。複製は、データベースと同じ大きさになることがあります。
 - 検索の索引はユーザーとアシスタントのメッセージの複製を持ちます。作成時の権限は所有者だけです (Unix では、ディレクトリが 0700、ファイルが 0600)。`aism index --clear` で削除できます。
 
 ## 今後の予定
 
-- Cursor への対応。
 - 他のツールへのインポートと、バックアップ・復元。
 - デスクトップアプリ (まず Windows と macOS)。
 

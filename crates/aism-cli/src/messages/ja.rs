@@ -160,6 +160,10 @@ fn warning(code: WarningCode, args: &[String], fallback: &str) -> String {
             "CLAUDE_CONFIG_DIR を使えないため、既定の場所を使います ({} がありません)",
             a(0)
         ),
+        WarningCode::SnapshotFallback => format!(
+            "Cursor の {} のデータベースを複製できなかったため、直近の内容が欠けている可能性があります",
+            a(0)
+        ),
         _ => fallback.to_string(),
     }
 }
@@ -181,13 +185,15 @@ aism - AI Session Manager
   config unset language        保存した言語を消す
 
 <ID> はセッション ID か、1 件に決まる先頭の部分です。複数のツールに同じ ID があるときは、
-claude:<ID> や antigravity:<ID> のようにツール名を付けます。
+claude:<ID>、antigravity:<ID>、cursor:<ID> のようにツール名を付けます。
 
 すべてのコマンドで使うオプション:
   --lang <ja|en>      この実行で使う言語
-  --source <NAME>     1 つのツールだけを対象にする: claude または antigravity (既定: すべて)
+  --source <NAME>     1 つのツールだけを対象にする: claude、antigravity、cursor (既定: すべて)
   --claude-dir <PATH> Claude Code の projects ディレクトリ
   --antigravity-dir <PATH>  Antigravity CLI のデータのディレクトリ
+  --cursor-dir <PATH> Cursor CLI のディレクトリ (~/.cursor)
+  --cursor-app-dir <PATH>  Cursor アプリのデータのディレクトリ (User/ を持つもの)
   -q, --quiet         警告を表示しない
   -v, --verbose       警告をすべて表示する (既定は先頭 5 件)
   -h, --help          この案内を表示する

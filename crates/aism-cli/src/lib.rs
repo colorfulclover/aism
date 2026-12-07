@@ -79,6 +79,8 @@ pub fn run(args: &[String], env: &Env, out: &mut dyn Write, err: &mut dyn Write)
     let dirs = sources::Dirs {
         claude: cli.claude_dir,
         antigravity: cli.antigravity_dir,
+        cursor: cli.cursor_dir,
+        cursor_app: cli.cursor_app_dir,
     };
     let selected = cli.source;
     match command {
